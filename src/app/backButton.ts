@@ -1,0 +1,22 @@
+import { App } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
+import type { createBrowserRouter } from 'react-router'
+
+type AppRouter = Pick<ReturnType<typeof createBrowserRouter>, 'state' | 'navigate'>
+
+/** Android back: leave the app from the home screen or when there is no history, else go back. */
+export function decideBack(pathname: string, canGoBack: boolean): 'exit' | 'back' {
+  return pathname === '/' || !canGoBack ? 'exit' : 'back'
+}
+
+/** Wire the Android hardware back button to the router. No-op on the web. */
+export function registerBackButton(router: AppRouter): void {
+  if (!Capacitor.isNativePlatform()) return
+  void App.addListener('backButton', ({ canGoBack }) => {
+    if (decideBack(router.state.location.pathname, canGoBack) === 'exit') {
+      void App.exitApp()
+    } else {
+      void router.navigate(-1)
+    }
+  })
+}
