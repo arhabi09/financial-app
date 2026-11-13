@@ -1,53 +1,65 @@
 # Financial App
 
-Aplikasi pencatatan keuangan pribadi yang mobile first: pemasukan, pengeluaran, dompet, kategori, anggaran, dan dashboard bulanan/tahunan, dalam Bahasa Indonesia dan Inggris. Dibangun dengan React 19 dan dibungkus Capacitor supaya bisa di-install di Android. Semua data tersimpan **lokal di perangkat** dan tidak butuh server.
+Aplikasi pencatatan keuangan pribadi yang mobile first: pemasukan, pengeluaran, dompet, kategori, anggaran, dan dashboard bulanan/tahunan, dalam Bahasa Indonesia dan Inggris. Dibangun dengan React 19, datanya disimpan di **Firebase (Firestore)** dengan login email + password, dan dibungkus Capacitor supaya bisa di-install di Android. Data yang sama bisa dibuka dari HP maupun browser laptop, dan tetap bisa dipakai saat offline.
 
-> **Status:** tahap 1 dari 7 (fondasi). Navigasi, pengaturan bahasa/tema, dan database lokal sudah jadi. Halaman fitur lain masih kosong.
+> **Status:** tahap 2 dari 7 (fondasi Firebase). Login, sinkron data, pengaturan bahasa/tema, dan aturan keamanan sudah jadi. Halaman fitur (dompet, transaksi, anggaran, dashboard) masih kosong.
 > Detail fitur ada di [PRD](docs/superpowers/specs/2026-11-13-famfina-clone-design.md).
 
 ## Kebutuhan
 
 - **Node.js 24**. Versinya dikunci di [`.nvmrc`](.nvmrc).
 - **npm** (bawaan Node).
-- Khusus untuk build APK Android: **JDK 21** dan **Android SDK**. Cara termudah adalah memasang [Android Studio](https://developer.android.com/studio). Tidak dibutuhkan untuk menjalankan aplikasi di browser.
+- **JDK 21**. Dipakai Firebase Emulator saat development dan untuk build APK. Pasang dengan `brew install openjdk@21`, lalu:
+  ```bash
+  sudo ln -sfn /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk-21.jdk
+  java -version   # harus 21.x
+  ```
+- Khusus build APK Android: **Android SDK** (paling mudah lewat [Android Studio](https://developer.android.com/studio)).
 
 ## Menjalankan di lokal
 
 ```bash
-# 1. Pakai Node versi yang benar (otomatis membaca .nvmrc)
-nvm use
-
-# 2. Install dependency (cukup sekali)
-npm install
-
-# 3. Jalankan dev server
-npm run dev
+nvm use          # pakai Node 24 (membaca .nvmrc)
+npm install      # cukup sekali
+npm run dev      # menyalakan Firebase Emulator + dev server
 ```
 
-Buka **http://localhost:5173**.
+Buka **http://localhost:5173**, lalu masuk dengan akun development:
+
+| Email | Password |
+|---|---|
+| `dev@example.com` | `password123` |
+
+`npm run dev` **selalu memakai Firebase Emulator** di laptop (project `demo-financial-app`), jadi data keuangan asli tidak pernah tersentuh saat development. Akun dev dibuat otomatis. Data emulator disimpan di `.emulator-data/` saat dev server dihentikan (`Ctrl+C`), lalu dimuat lagi saat dinyalakan.
+
+- **Emulator UI** untuk melihat/mengubah isi database dan akun: http://127.0.0.1:4000
+- Untuk mengosongkan data development: hentikan `npm run dev`, hapus folder `.emulator-data/`, lalu nyalakan lagi.
 
 Tampilannya responsif:
 - **Layar ≥ 768px** (laptop/tablet): navigasi di **sidebar kiri** dan konten melebar.
 - **Layar < 768px** (HP): navigasi di **bawah** dengan tombol **+** di tengah, sama seperti di APK Android.
 
-Untuk melihat versi HP di laptop, buka DevTools (`Cmd+Option+I`), aktifkan **Device Toolbar** (`Cmd+Shift+M`), lalu pilih ukuran HP, misalnya iPhone 14 atau Pixel 7.
+Untuk melihat versi HP di laptop, buka DevTools (`Cmd+Option+I`), aktifkan **Device Toolbar** (`Cmd+Shift+M`), lalu pilih ukuran HP.
 
-### Mencoba dari HP di jaringan Wi-Fi yang sama
+## Konfigurasi Firebase
 
-```bash
-npm run dev -- --host
-```
+Konfigurasi project asli ada di **`.env.local`** (tidak ikut ke git). Contohnya ada di [`.env.example`](.env.example). Nilainya diambil dari Firebase Console → Project settings → Your apps → Web app. Formatnya `KUNCI=nilai`, tanpa tanda kutip dan tanpa koma.
 
-Lalu buka alamat `Network:` yang muncul di terminal (misalnya `http://192.168.1.10:5173`) dari browser HP.
+| File | Dipakai saat | Isi |
+|---|---|---|
+| `.env.development` (di-commit) | `npm run dev` | project demo + emulator |
+| `.env.local` (rahasia) | `npm run build`, deploy, APK | project asli |
 
 ## Perintah yang tersedia
 
 | Perintah | Fungsi |
 |---|---|
-| `npm run dev` | Dev server dengan hot reload |
-| `npm test` | Menjalankan semua test (Vitest) |
+| `npm run dev` | Firebase Emulator + dev server dengan hot reload |
+| `npm run dev:web` | Dev server saja, tanpa emulator (login tidak akan berhasil; untuk kerja tampilan) |
+| `npm test` | Test unit & UI (Vitest, tanpa emulator) |
+| `npm run test:emulator` | Test Firestore store + aturan keamanan di emulator (butuh JDK) |
 | `npm run lint` | Cek kode dengan oxlint |
-| `npm run build` | Cek tipe TypeScript dan build produksi ke `dist/` |
+| `npm run build` | Cek tipe TypeScript dan build produksi ke `dist/` (project asli) |
 | `npm run preview` | Menjalankan hasil build `dist/` secara lokal |
 | `npm run cap:sync` | Build lalu salin hasilnya ke project Android |
 
@@ -56,37 +68,41 @@ Lalu buka alamat `Network:` yang muncul di terminal (misalnya `http://192.168.1.
 Butuh JDK dan Android SDK (lihat [Kebutuhan](#kebutuhan)).
 
 ```bash
-npm run cap:sync        # build web + salin ke android/
+npm run cap:sync        # build (project asli) + salin ke android/
 npx cap open android    # buka di Android Studio
 ```
 
 Di Android Studio, sambungkan HP (aktifkan *USB debugging*) atau pakai emulator, lalu tekan **Run ▶**.
 
 > ⚠️ **Penting sebelum install ke HP yang kamu pakai sehari-hari:**
-> - Selalu tandatangani APK dengan **keystore yang sama**. Kalau keystore berbeda, Android memaksa uninstall dulu, dan **uninstall menghapus semua data**. File keystore dan `android/keystore.properties` sudah masuk `.gitignore`. Simpan dan backup di tempat aman.
-> - Jangan ubah `appId`, `server.androidScheme`, atau `server.hostname` di [`capacitor.config.ts`](capacitor.config.ts) setelah aplikasi ter-install. Data tersimpan berdasarkan nilai-nilai itu, jadi kalau diubah, data lama tidak terbaca lagi.
+> - Selalu tandatangani APK dengan **keystore yang sama**. Kalau keystore berbeda, Android memaksa uninstall dulu, dan perubahan yang belum tersinkron ke server ikut hilang. File keystore dan `android/keystore.properties` sudah masuk `.gitignore`. Simpan dan backup di tempat aman.
+> - Jangan ubah `appId`, `server.androidScheme`, atau `server.hostname` di [`capacitor.config.ts`](capacitor.config.ts) setelah aplikasi ter-install. Sesi login dan cache offline terikat ke nilai-nilai itu.
 
-## Data
+## Data & keamanan
 
-- Disimpan di **IndexedDB** browser/WebView lewat [Dexie](https://dexie.org). Tidak ada request jaringan.
-- Saat dijalankan di browser, data menempel pada alamat yang dibuka (`localhost:5173`). Data di browser **terpisah** dari data di HP.
-- Untuk mengosongkan data saat development: DevTools → **Application** → **IndexedDB** → hapus database `financial-app`, lalu reload. 13 kategori default akan dibuat ulang otomatis.
+- Data disimpan di **Firestore** di bawah `users/{uid}` (profil, `wallets`, `categories`, `transactions`, `budgets`). Struktur lengkapnya ada di PRD §8.
+- **Hanya akun yang login yang bisa membaca/menulis datanya sendiri.** Aturannya ada di [`firestore.rules`](firestore.rules) dan dites di emulator (`npm run test:emulator`) sebelum di-deploy.
+- Akun dibuat lewat Firebase Console; pendaftaran dari aplikasi dimatikan.
+- **Offline:** setelah login pertama (butuh internet), aplikasi tetap bisa dipakai tanpa koneksi. Perubahan otomatis tersinkron saat online lagi. Status sinkron terlihat di **Lainnya → Akun**.
 
 ## Struktur project
 
 ```
 src/
-├── app/           # router, layout, bottom nav, tombol back Android
-├── features/      # satu folder per fitur (summary, transactions, budgets, more, settings)
-├── db/            # skema Dexie, tipe data, seed kategori default
+├── app/           # router, layout, navigasi, tombol back Android
+├── auth/          # login (AuthService Firebase/fake), proteksi rute, persiapan sesi
+├── data/          # tipe data, interface DataStore, store Firestore & in-memory, test kontrak
+├── features/      # satu folder per fitur (auth, summary, transactions, budgets, more, settings)
+├── rules/         # test aturan keamanan Firestore
 ├── i18n/          # inisialisasi i18next
 ├── locales/       # teks UI: id.json, en.json
 ├── lib/           # utilitas: format Rupiah, format tanggal
 └── components/ui/ # komponen shadcn/ui
+scripts/           # dev-seed.mjs (akun dev di emulator)
 android/           # project Android (dibuat Capacitor)
 docs/superpowers/  # PRD dan rencana implementasi per tahap
 ```
 
 ## Tech stack
 
-React 19 · TypeScript · Vite 8 · Tailwind CSS 4 · shadcn/ui · React Router 8 · Dexie · i18next · Capacitor 8 · Vitest + Testing Library
+React 19 · TypeScript · Vite 8 · Tailwind CSS 4 · shadcn/ui · React Router 8 · Firebase (Auth + Firestore) · i18next · Capacitor 8 · Vitest + Testing Library
