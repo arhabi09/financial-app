@@ -151,11 +151,12 @@ Navigasi bawah (bottom tab), 4 tab + tombol tambah di tengah:
 - Semua teks UI lewat `react-i18next`, file `src/locales/id.json` dan `src/locales/en.json`.
 - Default: Bahasa Indonesia. Pilihan disimpan di Settings.
 - Format angka **selalu Rupiah** (`Rp 1.250.000`) di kedua bahasa. Format tanggal mengikuti bahasa aktif.
-- Nama kategori default diterjemahkan saat seed. Kategori buatan pengguna tidak diterjemahkan.
+- Nama kategori default mengikuti bahasa aktif (lewat `nameKey`, lihat §8). Kategori buatan atau yang di-rename pengguna tidak diterjemahkan.
 
 ## 11. Kebutuhan non-fungsional
 
-- Mobile first; target layar 360–430px, tetap rapi di desktop (dibatasi max-width).
+- Mobile first; target utama layar 360–430px.
+- **Responsif untuk web/desktop** (diputuskan 2026-11-13): mulai lebar **768px** navigasi bawah berubah jadi **sidebar kiri** (tombol "Tambah transaksi" di atas menu) dan konten melebar sampai ±1024px. Setiap layar fitur dirancang untuk dua ukuran ini (misal dashboard 2–3 kolom di layar lebar). Data di browser tetap terpisah dari data di HP (tidak ada sinkron).
 - Offline 100%; tidak ada request jaringan.
 - Area sentuh minimal 44px; safe area Android (notch / gesture bar) diperhatikan.
 - Tombol back Android menutup dialog/kembali ke halaman sebelumnya.
