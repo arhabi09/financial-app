@@ -19,5 +19,20 @@
     "themeLight": "Terang",
     "themeDark": "Gelap",
     "themeSystem": "Ikuti sistem"
+  },
+  "category": {
+    "food": "Makanan & Minuman",
+    "transport": "Transportasi",
+    "shopping": "Belanja",
+    "bills": "Tagihan",
+    "entertainment": "Hiburan",
+    "health": "Kesehatan",
+    "education": "Pendidikan",
+    "adminFee": "Biaya Admin",
+    "otherExpense": "Pengeluaran Lain",
+    "salary": "Gaji",
+    "bonus": "Bonus",
+    "gift": "Hadiah",
+    "otherIncome": "Pemasukan Lain"
   }
 }

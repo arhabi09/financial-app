@@ -19,5 +19,20 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeSystem": "Follow system"
+  },
+  "category": {
+    "food": "Food & Drinks",
+    "transport": "Transport",
+    "shopping": "Shopping",
+    "bills": "Bills",
+    "entertainment": "Entertainment",
+    "health": "Health",
+    "education": "Education",
+    "adminFee": "Admin Fee",
+    "otherExpense": "Other Expense",
+    "salary": "Salary",
+    "bonus": "Bonus",
+    "gift": "Gift",
+    "otherIncome": "Other Income"
   }
 }
