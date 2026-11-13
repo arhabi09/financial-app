@@ -1,11 +1,70 @@
 rules_version = '2';
+
+// Financial App — only the signed-in owner can touch users/{uid}; everything else is denied.
+// Tested in src/rules/firestore.rules.emulator.test.ts (npm run test:emulator) before every deploy.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Temporary (stage 2, task 3): owner-only access. Field validation added in task 4.
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isNonNegativeInt(value) {
+      return value is int && value >= 0;
+    }
+
+    // Optional field: absent, or present with an allowed value.
+    function optionalIn(data, field, allowed) {
+      return !(field in data) || data[field] in allowed;
+    }
+
+    function validProfile(d) {
+      return optionalIn(d, 'language', ['id', 'en'])
+        && optionalIn(d, 'theme', ['light', 'dark', 'system']);
+    }
+
+    function validWallet(d) {
+      return isNonNegativeInt(d.initialBalance)
+        && d.type in ['cash', 'bank', 'ewallet', 'other']
+        && d.name is string;
+    }
+
+    function validCategory(d) {
+      return d.type in ['income', 'expense'] && d.name is string;
+    }
+
+    function validTransaction(d) {
+      return isNonNegativeInt(d.amount)
+        && d.type in ['income', 'expense', 'transfer']
+        && d.walletId is string
+        && d.date is string;
+    }
+
+    function validBudget(d) {
+      return isNonNegativeInt(d.amount)
+        && d.period in ['monthly', 'weekly', 'custom']
+        && d.categoryIds is list;
+    }
+
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-      match /{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile(request.resource.data);
+
+      match /wallets/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validWallet(request.resource.data);
+      }
+      match /categories/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validCategory(request.resource.data);
+      }
+      match /transactions/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validTransaction(request.resource.data);
+      }
+      match /budgets/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validBudget(request.resource.data);
       }
     }
   }
