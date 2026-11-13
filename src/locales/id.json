@@ -34,5 +34,20 @@
     "bonus": "Bonus",
     "gift": "Hadiah",
     "otherIncome": "Pemasukan Lain"
+  },
+  "auth": {
+    "title": "Masuk",
+    "email": "Email",
+    "password": "Password",
+    "signIn": "Masuk",
+    "forgot": "Lupa password?",
+    "resetSent": "Link reset password sudah dikirim ke email kamu.",
+    "error": {
+      "invalidCredentials": "Email atau password salah.",
+      "network": "Tidak ada koneksi internet. Login pertama butuh internet.",
+      "tooManyRequests": "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.",
+      "unknown": "Terjadi kesalahan. Coba lagi.",
+      "emailRequired": "Isi email dulu."
+    }
   }
 }

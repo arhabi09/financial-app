@@ -1,0 +1,26 @@
+import type { Unsubscribe } from '@/data/store'
+
+export interface AuthUser {
+  uid: string
+  email: string
+}
+
+export type AuthErrorCode = 'invalid-credentials' | 'network' | 'too-many-requests' | 'unknown'
+
+export class AuthError extends Error {
+  readonly code: AuthErrorCode
+  constructor(code: AuthErrorCode, message: string = code) {
+    super(message)
+    this.name = 'AuthError'
+    this.code = code
+  }
+}
+
+/** Sign-in backend (Firebase in the app, fake in tests). Methods throw AuthError. */
+export interface AuthService {
+  /** Called immediately once the session state is known, then on every change. */
+  subscribe(onChange: (user: AuthUser | null) => void): Unsubscribe
+  signIn(email: string, password: string): Promise<void>
+  signOut(): Promise<void>
+  sendPasswordReset(email: string): Promise<void>
+}

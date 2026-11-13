@@ -1,0 +1,113 @@
+import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Navigate, useNavigate } from 'react-router'
+import { FullScreenSpinner, useAuth } from '@/auth/AuthProvider'
+import { AuthError, type AuthErrorCode } from '@/auth/authService'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+
+const ERROR_KEYS: Record<AuthErrorCode, string> = {
+  'invalid-credentials': 'auth.error.invalidCredentials',
+  network: 'auth.error.network',
+  'too-many-requests': 'auth.error.tooManyRequests',
+  unknown: 'auth.error.unknown',
+}
+
+const errorKey = (e: unknown) => ERROR_KEYS[e instanceof AuthError ? e.code : 'unknown']
+
+export function LoginPage() {
+  const { t } = useTranslation()
+  const { status, signIn, sendPasswordReset } = useAuth()
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ kind: 'error' | 'info'; key: string } | null>(null)
+
+  if (status === 'loading') return <FullScreenSpinner />
+  if (status === 'signed-in') return <Navigate to="/" replace />
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage(null)
+    try {
+      await signIn(email.trim(), password)
+      navigate('/', { replace: true })
+    } catch (e) {
+      setMessage({ kind: 'error', key: errorKey(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleForgot() {
+    if (!email.trim()) {
+      setMessage({ kind: 'error', key: 'auth.error.emailRequired' })
+      return
+    }
+    setBusy(true)
+    try {
+      await sendPasswordReset(email.trim())
+      setMessage({ kind: 'info', key: 'auth.resetSent' })
+    } catch (e) {
+      setMessage({ kind: 'error', key: errorKey(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-muted/40 p-4 pt-[env(safe-area-inset-top)]">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <p className="text-sm text-muted-foreground">Financial App</p>
+          <h1 className="text-2xl font-semibold">{t('auth.title')}</h1>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <div className="space-y-2">
+              <Label htmlFor="email">{t('auth.email')}</Label>
+              <Input
+                id="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                className="h-11"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">{t('auth.password')}</Label>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                className="h-11"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            {message && (
+              <p
+                role={message.kind === 'error' ? 'alert' : 'status'}
+                className={message.kind === 'error' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+              >
+                {t(message.key)}
+              </p>
+            )}
+            <Button type="submit" className="h-11 w-full" disabled={busy}>
+              {t('auth.signIn')}
+            </Button>
+            <Button type="button" variant="link" className="w-full" onClick={handleForgot} disabled={busy}>
+              {t('auth.forgot')}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
