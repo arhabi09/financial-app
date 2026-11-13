@@ -1,0 +1,23 @@
+{
+  "nav": {
+    "summary": "Ringkasan",
+    "transactions": "Transaksi",
+    "add": "Tambah transaksi",
+    "budgets": "Anggaran",
+    "more": "Lainnya"
+  },
+  "page": {
+    "summary": "Ringkasan",
+    "transactions": "Transaksi",
+    "addTransaction": "Tambah transaksi",
+    "budgets": "Anggaran",
+    "more": "Lainnya"
+  },
+  "settings": {
+    "language": "Bahasa",
+    "theme": "Tema",
+    "themeLight": "Terang",
+    "themeDark": "Gelap",
+    "themeSystem": "Ikuti sistem"
+  }
+}

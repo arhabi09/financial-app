@@ -1,19 +1,21 @@
 import { ArrowLeftRight, LayoutDashboard, Menu, PiggyBank, Plus, type LucideIcon } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Link, NavLink } from 'react-router'
 import { cn } from '@/lib/utils'
 
-type Tab = { to: string; label: string; icon: LucideIcon; end?: boolean }
+type Tab = { to: string; labelKey: string; icon: LucideIcon; end?: boolean }
 
 const leftTabs: Tab[] = [
-  { to: '/', label: 'Ringkasan', icon: LayoutDashboard, end: true },
-  { to: '/transactions', label: 'Transaksi', icon: ArrowLeftRight, end: true },
+  { to: '/', labelKey: 'nav.summary', icon: LayoutDashboard, end: true },
+  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight, end: true },
 ]
 const rightTabs: Tab[] = [
-  { to: '/budgets', label: 'Anggaran', icon: PiggyBank },
-  { to: '/more', label: 'Lainnya', icon: Menu },
+  { to: '/budgets', labelKey: 'nav.budgets', icon: PiggyBank },
+  { to: '/more', labelKey: 'nav.more', icon: Menu },
 ]
 
-function TabLink({ to, label, icon: Icon, end }: Tab) {
+function TabLink({ to, labelKey, icon: Icon, end }: Tab) {
+  const { t } = useTranslation()
   return (
     <NavLink
       to={to}
@@ -26,12 +28,13 @@ function TabLink({ to, label, icon: Icon, end }: Tab) {
       }
     >
       <Icon className="size-5" aria-hidden="true" />
-      <span>{label}</span>
+      <span>{t(labelKey)}</span>
     </NavLink>
   )
 }
 
 export function BottomNav() {
+  const { t } = useTranslation()
   return (
     <nav className="fixed inset-x-0 bottom-0 mx-auto max-w-md border-t bg-background pb-[env(safe-area-inset-bottom)]">
       <div className="flex h-16 items-center">
@@ -41,7 +44,7 @@ export function BottomNav() {
         <div className="flex flex-1 justify-center">
           <Link
             to="/transactions/new"
-            aria-label="Tambah transaksi"
+            aria-label={t('nav.add')}
             className="-mt-6 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
           >
             <Plus className="size-7" aria-hidden="true" />

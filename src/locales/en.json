@@ -1,0 +1,23 @@
+{
+  "nav": {
+    "summary": "Summary",
+    "transactions": "Transactions",
+    "add": "Add transaction",
+    "budgets": "Budgets",
+    "more": "More"
+  },
+  "page": {
+    "summary": "Summary",
+    "transactions": "Transactions",
+    "addTransaction": "Add transaction",
+    "budgets": "Budgets",
+    "more": "More"
+  },
+  "settings": {
+    "language": "Language",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "Follow system"
+  }
+}
