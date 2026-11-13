@@ -5,8 +5,8 @@ export function formatRupiah(amount: number): string {
   return (amount < 0 ? '-' : '') + 'Rp ' + thousands.format(Math.abs(amount))
 }
 
-/** Keep only digits from user input; empty input is 0. */
+/** Whole-Rupiah value of user input: drops any decimal-comma part (`25.000,00`), keeps digits; empty is 0. */
 export function parseRupiahInput(text: string): number {
-  const digits = text.replace(/\D/g, '')
+  const digits = text.split(',')[0].replace(/\D/g, '')
   return digits === '' ? 0 : Number(digits)
 }

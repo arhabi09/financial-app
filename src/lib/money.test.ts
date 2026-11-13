@@ -12,5 +12,9 @@ describe('formatRupiah', () => {
 describe('parseRupiahInput', () => {
   test('formatted text', () => expect(parseRupiahInput('Rp 25.000')).toBe(25000))
   test('empty', () => expect(parseRupiahInput('')).toBe(0))
+  test('ignores decimal comma part', () => {
+    expect(parseRupiahInput('Rp 25.000,00')).toBe(25000)
+    expect(parseRupiahInput('25.000,50')).toBe(25000)
+  })
   test('mixed junk keeps digits', () => expect(parseRupiahInput('abc12x3')).toBe(123))
 })
