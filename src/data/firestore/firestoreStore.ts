@@ -1,0 +1,171 @@
+import {
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  getDoc,
+  getDocFromCache,
+  onSnapshot,
+  runTransaction,
+  setDoc,
+  updateDoc,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Firestore,
+} from 'firebase/firestore'
+import { buildDefaultCategories } from '../defaults'
+import { DEFAULT_PROFILE, type CollectionRepo, type DataStore, type ProfileRepo } from '../store'
+import type { UserProfile } from '../types'
+
+const COLLECTIONS = ['wallets', 'categories', 'transactions', 'budgets'] as const
+
+type ErrorSink = (error: Error) => void
+
+/** Drop undefined keys (Firestore rejects them on create). */
+function withoutUndefined(data: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined))
+}
+
+/** Map undefined → deleteField() for partial updates. */
+function toUpdate(patch: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(patch).map(([k, v]) => [k, v === undefined ? deleteField() : v]),
+  )
+}
+
+/** Read a document, falling back to the local cache when the server is unreachable. */
+async function readDoc(ref: DocumentReference): Promise<DocumentSnapshot> {
+  try {
+    return await getDoc(ref)
+  } catch {
+    return getDocFromCache(ref)
+  }
+}
+
+/**
+ * Fire a write without waiting for the server: the local cache is updated synchronously,
+ * so the UI stays responsive offline. Server rejections go to the error sink.
+ */
+function fireAndForget(write: Promise<void>, onError: ErrorSink): Promise<void> {
+  write.catch(onError)
+  return Promise.resolve()
+}
+
+function createCollectionRepo<T extends { id: string }>(
+  db: Firestore,
+  path: string,
+  onError: ErrorSink,
+): CollectionRepo<T> {
+  const col = collection(db, path)
+  const fromSnap = (snap: DocumentSnapshot) => ({ ...snap.data(), id: snap.id }) as T
+  return {
+    subscribe(onChange) {
+      return onSnapshot(
+        col,
+        (snap) => onChange(snap.docs.map(fromSnap)),
+        (e) => onError(e),
+      )
+    },
+    async get(id) {
+      try {
+        const snap = await readDoc(doc(col, id))
+        return snap.exists() ? fromSnap(snap) : undefined
+      } catch {
+        return undefined
+      }
+    },
+    create(item) {
+      const { id, ...data } = item
+      return fireAndForget(setDoc(doc(col, id), withoutUndefined(data)), onError)
+    },
+    update(id, patch) {
+      return fireAndForget(updateDoc(doc(col, id), toUpdate(patch as Record<string, unknown>)), onError)
+    },
+    remove(id) {
+      return fireAndForget(deleteDoc(doc(col, id)), onError)
+    },
+  }
+}
+
+function createProfileRepo(ref: DocumentReference, onError: ErrorSink): ProfileRepo {
+  const fromSnap = (snap: DocumentSnapshot): UserProfile => ({
+    ...DEFAULT_PROFILE,
+    ...(snap.data() as Partial<UserProfile> | undefined),
+  })
+  return {
+    subscribe(onChange) {
+      return onSnapshot(ref, (snap) => onChange(fromSnap(snap)), (e) => onError(e))
+    },
+    async get() {
+      try {
+        return fromSnap(await readDoc(ref))
+      } catch {
+        return { ...DEFAULT_PROFILE }
+      }
+    },
+    update(patch) {
+      return fireAndForget(setDoc(ref, toUpdate(patch), { merge: true }), onError)
+    },
+  }
+}
+
+/** DataStore backed by Firestore under `users/{uid}`. */
+export function createFirestoreStore(db: Firestore, uid: string): DataStore {
+  const errorHandlers = new Set<ErrorSink>()
+  const onError: ErrorSink = (error) => {
+    if (errorHandlers.size === 0) console.error('Firestore write failed', error)
+    errorHandlers.forEach((h) => h(error))
+  }
+  const base = `users/${uid}`
+  const profileRef = doc(db, base)
+
+  return {
+    wallets: createCollectionRepo(db, `${base}/wallets`, onError),
+    categories: createCollectionRepo(db, `${base}/categories`, onError),
+    transactions: createCollectionRepo(db, `${base}/transactions`, onError),
+    budgets: createCollectionRepo(db, `${base}/budgets`, onError),
+    profile: createProfileRepo(profileRef, onError),
+
+    // Needs the server (transactions do not run offline); called right after sign-in.
+    async seedDefaults() {
+      await runTransaction(db, async (tx) => {
+        const profile = await tx.get(profileRef)
+        if (profile.exists() && profile.data().seededAt) return
+        const now = new Date().toISOString()
+        for (const { id, ...cat } of buildDefaultCategories(now)) {
+          tx.set(doc(db, `${base}/categories`, id), withoutUndefined(cat))
+        }
+        tx.set(profileRef, { seededAt: now }, { merge: true })
+      })
+    },
+
+    subscribePending(onChange) {
+      const pending = new Map<string, boolean>()
+      let last: boolean | undefined
+      const report = (key: string, value: boolean) => {
+        pending.set(key, value)
+        const any = [...pending.values()].some(Boolean)
+        if (any !== last) {
+          last = any
+          onChange(any)
+        }
+      }
+      const offs = [
+        onSnapshot(profileRef, { includeMetadataChanges: true }, (s) =>
+          report('profile', s.metadata.hasPendingWrites),
+        ),
+        ...COLLECTIONS.map((name) =>
+          onSnapshot(collection(db, `${base}/${name}`), { includeMetadataChanges: true }, (s) =>
+            report(name, s.metadata.hasPendingWrites),
+          ),
+        ),
+      ]
+      return () => offs.forEach((off) => off())
+    },
+
+    onWriteError(handler) {
+      errorHandlers.add(handler)
+      return () => errorHandlers.delete(handler)
+    },
+  }
+}

@@ -30,3 +30,11 @@ dist-ssr
 android/keystore.properties
 *.jks
 *.keystore
+
+# Firebase config & emulator — never commit
+.env.local
+.env.*.local
+.emulator-data/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
