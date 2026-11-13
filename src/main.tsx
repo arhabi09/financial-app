@@ -8,18 +8,15 @@ import { createFirebaseAuth } from '@/auth/firebaseAuth'
 import { getFirebase } from '@/data/firebase/app'
 import { createFirestoreStore } from '@/data/firestore/firestoreStore'
 import type { DataStore } from '@/data/store'
-import { applyTheme, loadSettings } from '@/features/settings/useSettings'
-import { initI18n } from '@/i18n'
+import { applyLocalPrefs, applyTheme, readLocalPrefs } from '@/features/settings/useSettings'
 import './index.css'
 
-const settings = await loadSettings()
-await initI18n(settings.language)
-applyTheme(settings.theme)
+// Device copy of language/theme; the signed-in profile replaces it after login (SessionGate).
+await applyLocalPrefs()
 
 // Keep "follow system" in sync when the OS theme changes while the app is open.
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', async () => {
-  const { theme } = await loadSettings()
-  if (theme === 'system') applyTheme('system')
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (readLocalPrefs().theme === 'system') applyTheme('system')
 })
 
 const firebase = getFirebase()

@@ -48,6 +48,21 @@
       "tooManyRequests": "Too many attempts. Try again in a few minutes.",
       "unknown": "Something went wrong. Please try again.",
       "emailRequired": "Enter your email first."
-    }
+    },
+    "seedFailed": "Could not set up your data. Check your internet connection, then try again."
+  },
+  "account": {
+    "title": "Account",
+    "signedInAs": "Signed in as",
+    "synced": "All data is synced.",
+    "pending": "Some changes have not reached the server yet.",
+    "signOut": "Sign out",
+    "signOutPendingTitle": "Sign out now?",
+    "signOutPendingConfirm": "Changes that have not synced yet will be lost if you sign out now. Connect to the internet first so they are saved.",
+    "signOutAnyway": "Sign out anyway"
+  },
+  "common": {
+    "retry": "Try again",
+    "cancel": "Cancel"
   }
 }

@@ -1,7 +1,21 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '@/auth/AuthProvider'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import type { Theme } from '@/db/types'
+import { useStore } from '@/data/StoreProvider'
+import type { Theme } from '@/data/types'
 import { useSettings } from '@/features/settings/useSettings'
 import type { Language } from '@/i18n'
 
@@ -47,6 +61,50 @@ function OptionGroup<T extends string>({
   )
 }
 
+function AccountSection() {
+  const { t } = useTranslation()
+  const { user, signOut } = useAuth()
+  const store = useStore()
+  const [pending, setPending] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+
+  useEffect(() => store.subscribePending(setPending), [store])
+
+  return (
+    <section className="space-y-3 rounded-xl border p-4" aria-labelledby="account-title">
+      <h2 id="account-title" className="text-sm font-medium text-muted-foreground">
+        {t('account.title')}
+      </h2>
+      <div>
+        <p className="text-sm text-muted-foreground">{t('account.signedInAs')}</p>
+        <p className="font-medium break-all">{user?.email}</p>
+      </div>
+      <p className={pending ? 'text-sm text-amber-600 dark:text-amber-400' : 'text-sm text-muted-foreground'}>
+        {t(pending ? 'account.pending' : 'account.synced')}
+      </p>
+      <Button
+        variant="outline"
+        className="h-11 w-full"
+        onClick={() => (pending ? setConfirming(true) : void signOut())}
+      >
+        {t('account.signOut')}
+      </Button>
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('account.signOutPendingTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('account.signOutPendingConfirm')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void signOut()}>{t('account.signOutAnyway')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  )
+}
+
 export function MorePage() {
   const { t } = useTranslation()
   const { settings, setLanguage, setTheme } = useSettings()
@@ -68,6 +126,7 @@ export function MorePage() {
         options={THEME_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
         onChange={setTheme}
       />
+      <AccountSection />
     </section>
   )
 }

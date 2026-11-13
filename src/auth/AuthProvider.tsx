@@ -3,6 +3,7 @@ import { Navigate, Outlet } from 'react-router'
 import { StoreProvider } from '@/data/StoreProvider'
 import type { DataStore } from '@/data/store'
 import type { AuthService, AuthUser } from './authService'
+import { SessionGate } from './SessionGate'
 
 type AuthStatus = 'loading' | 'signed-in' | 'signed-out'
 
@@ -73,7 +74,9 @@ export function RequireAuth() {
   if (!user || !store) return <Navigate to="/login" replace />
   return (
     <StoreProvider store={store}>
-      <Outlet />
+      <SessionGate>
+        <Outlet />
+      </SessionGate>
     </StoreProvider>
   )
 }

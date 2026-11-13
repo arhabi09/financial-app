@@ -1,7 +1,6 @@
 import { i18n } from '@/i18n'
 import { getCategoryName, renameCategory } from './categoryName'
 import { db } from './db'
-import { loadSettings } from '@/features/settings/useSettings'
 
 beforeEach(async () => {
   db.close()
@@ -38,8 +37,4 @@ test('renamed category keeps custom name in both languages', async () => {
   expect(getCategoryName(renamed, i18n.t)).toBe('Jajan')
   await i18n.changeLanguage('en')
   expect(getCategoryName(renamed, i18n.t)).toBe('Jajan')
-})
-
-test('loadSettings returns defaults when empty', async () => {
-  expect(await loadSettings()).toEqual({ key: 'app', language: 'id', theme: 'system' })
 })

@@ -1,45 +1,38 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { db } from '@/db/db'
+import type { ReactNode } from 'react'
+import { createMemoryStore } from '@/data/memory/memoryStore'
+import { StoreProvider } from '@/data/StoreProvider'
 import { i18n } from '@/i18n'
-import { applyTheme, loadSettings, useSettings } from './useSettings'
+import { applyTheme, readLocalPrefs, useSettings } from './useSettings'
 
-function mockSystemDark(dark: boolean) {
-  window.matchMedia = vi.fn().mockReturnValue({
-    matches: dark,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }) as unknown as typeof window.matchMedia
+function setup() {
+  const store = createMemoryStore()
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <StoreProvider store={store}>{children}</StoreProvider>
+  )
+  return { store, ...renderHook(() => useSettings(), { wrapper }) }
 }
 
-beforeEach(async () => {
-  db.close()
-  await db.delete()
-  await db.open()
-  document.documentElement.classList.remove('dark')
-  mockSystemDark(false)
-})
+function mockSystemDark(dark: boolean) {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: dark }) as unknown as typeof window.matchMedia
+}
 
-test('setLanguage("en") persists and switches i18n', async () => {
-  const { result } = renderHook(() => useSettings())
+test('setLanguage("en") persists to profile, i18n and localStorage', async () => {
+  const { result, store } = setup()
   await act(() => result.current.setLanguage('en'))
   expect(i18n.language).toBe('en')
   expect(document.documentElement.lang).toBe('en')
-  expect((await loadSettings()).language).toBe('en')
+  expect((await store.profile.get()).language).toBe('en')
+  expect(readLocalPrefs().language).toBe('en')
   await waitFor(() => expect(result.current.settings.language).toBe('en'))
 })
 
-test('setTheme("dark") persists and adds class dark', async () => {
-  const { result } = renderHook(() => useSettings())
+test('setTheme("dark") persists and applies', async () => {
+  const { result, store } = setup()
   await act(() => result.current.setTheme('dark'))
   expect(document.documentElement).toHaveClass('dark')
-  expect((await loadSettings()).theme).toBe('dark')
-})
-
-test('setTheme("light") removes class dark', async () => {
-  document.documentElement.classList.add('dark')
-  const { result } = renderHook(() => useSettings())
-  await act(() => result.current.setTheme('light'))
-  expect(document.documentElement).not.toHaveClass('dark')
+  expect((await store.profile.get()).theme).toBe('dark')
+  expect(readLocalPrefs().theme).toBe('dark')
 })
 
 test('system theme follows prefers-color-scheme', () => {
@@ -49,4 +42,9 @@ test('system theme follows prefers-color-scheme', () => {
   mockSystemDark(false)
   applyTheme('system')
   expect(document.documentElement).not.toHaveClass('dark')
+})
+
+test('readLocalPrefs survives corrupt storage', () => {
+  localStorage.setItem('financial-app:prefs', '{not json')
+  expect(readLocalPrefs()).toEqual({ language: 'id', theme: 'system' })
 })

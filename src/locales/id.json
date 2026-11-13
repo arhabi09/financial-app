@@ -48,6 +48,21 @@
       "tooManyRequests": "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.",
       "unknown": "Terjadi kesalahan. Coba lagi.",
       "emailRequired": "Isi email dulu."
-    }
+    },
+    "seedFailed": "Gagal menyiapkan data. Pastikan ada koneksi internet, lalu coba lagi."
+  },
+  "account": {
+    "title": "Akun",
+    "signedInAs": "Masuk sebagai",
+    "synced": "Semua data sudah tersinkron.",
+    "pending": "Ada perubahan yang belum tersinkron ke server.",
+    "signOut": "Keluar",
+    "signOutPendingTitle": "Keluar sekarang?",
+    "signOutPendingConfirm": "Perubahan yang belum tersinkron akan hilang kalau kamu keluar sekarang. Sambungkan ke internet dulu supaya tersimpan.",
+    "signOutAnyway": "Tetap keluar"
+  },
+  "common": {
+    "retry": "Coba lagi",
+    "cancel": "Batal"
   }
 }
