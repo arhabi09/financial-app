@@ -73,10 +73,30 @@ service cloud.firestore {
       return !existsAfter(fee) || (data != null && feeMatchesTransfer(getAfter(fee).data, data));
     }
 
+    function validCalendarDate(date) {
+      return date is string && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && validCalendarParts(date.split('-'));
+    }
+
+    function validCalendarParts(parts) {
+      let year = int(parts[0]);
+      let month = int(parts[1]);
+      let day = int(parts[2]);
+      let parsed = timestamp.date(year, month, day);
+      return parsed.year() == year && parsed.month() == month && parsed.day() == day;
+    }
+
     function validBudget(d) {
-      return isNonNegativeInt(d.amount)
-        && d.period in ['monthly', 'weekly', 'custom']
-        && d.categoryIds is list;
+      return isNonNegativeInt(d.amount) && d.amount > 0 && d.amount <= 9007199254740991
+        && d.name is string && d.name.size() > 0 && d.archived is bool && d.createdAt is string
+        && d.categoryIds is list && d.categoryIds.size() > 0
+        && d.categoryIds.toSet().size() == d.categoryIds.size()
+        && (d.period == 'custom'
+          ? !('startDay' in d) && validCalendarDate(d.startDate) && validCalendarDate(d.endDate)
+            && d.startDate <= d.endDate
+          : !('startDate' in d) && !('endDate' in d) && d.startDay is int
+            && ((d.period == 'monthly' && d.startDay >= 1 && d.startDay <= 28)
+              || (d.period == 'weekly' && d.startDay >= 0 && d.startDay <= 6)));
     }
 
     match /users/{uid} {

@@ -168,5 +168,43 @@
     "rejectedBody": "Periksa riwayat terbaru, lalu buka perubahan yang tersimpan di perangkat ini untuk mencoba lagi.",
     "rejectedDelete": "Penghapusan transaksi belum diterapkan.",
     "reopen": "Buka perubahan"
+  },
+  "budget": {
+    "add": "Tambah anggaran",
+    "edit": "Edit anggaran",
+    "amount": "Nominal anggaran",
+    "categories": "Kategori pengeluaran",
+    "period": "Periode",
+    "monthDay": "Mulai tanggal",
+    "weekDay": "Mulai hari",
+    "startDate": "Tanggal mulai",
+    "endDate": "Tanggal selesai",
+    "save": "Simpan anggaran",
+    "selectCategories": "Pilih minimal satu kategori pengeluaran.",
+    "noCategories": "Tambahkan kategori pengeluaran sebelum membuat anggaran.",
+    "invalidAmount": "Masukkan nominal anggaran dalam Rupiah bulat lebih dari nol.",
+    "invalidDates": "Tanggal selesai harus sama dengan atau setelah tanggal mulai.",
+    "empty": "Belum ada anggaran aktif.",
+    "missing": "Anggaran tidak ditemukan.",
+    "missingCategory": "Kategori tidak ditemukan",
+    "used": "Terpakai",
+    "remaining": "Sisa",
+    "exceeded": "Melebihi anggaran",
+    "progress": "Realisasi anggaran",
+    "upcoming": "Belum mulai",
+    "ended": "Periode selesai",
+    "remainingDays": "Sisa {{count}} hari",
+    "previous": "Periode sebelumnya",
+    "next": "Periode berikutnya",
+    "current": "Periode berjalan",
+    "history": "Riwayat periode",
+    "transactions": "Transaksi dalam anggaran",
+    "noTransactions": "Belum ada pengeluaran yang masuk anggaran pada periode ini.",
+    "cycles": {
+      "monthly": "Bulanan",
+      "weekly": "Mingguan",
+      "custom": "Sekali saja"
+    },
+    "historySettings": "Riwayat dihitung dengan pengaturan anggaran saat ini."
   }
 }
