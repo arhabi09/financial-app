@@ -1,6 +1,6 @@
 import { buildDefaultCategories } from '../defaults'
-import { DEFAULT_PROFILE, type CollectionRepo, type DataStore, type ProfileRepo } from '../store'
-import type { UserProfile } from '../types'
+import { DEFAULT_PROFILE, type CollectionRepo, type DataStore, type LedgerRepo, type LedgerSnapshot, type ProfileRepo, type RejectedLedgerChange } from '../store'
+import type { Transaction, UserProfile } from '../types'
 
 const clone = <T>(value: T): T => structuredClone(value)
 
@@ -48,6 +48,53 @@ function createCollection<T extends { id: string }>(): CollectionRepo<T> {
   }
 }
 
+function createLedger(onError: (error: Error) => void): LedgerRepo {
+  const items = new Map<string, Transaction>()
+  const listeners = new Set<(snapshot: LedgerSnapshot) => void>()
+  let revision: string | null = null
+  const rejected = new Map<string, RejectedLedgerChange>()
+  const rejectedListeners = new Set<(items: RejectedLedgerChange[]) => void>()
+  const emitRejected = () => rejectedListeners.forEach(listener => listener([...rejected.values()]))
+  const snapshot = (): LedgerSnapshot => ({
+    items: [...items.values()].map(clone),
+    revision,
+    pendingIds: new Set(),
+  })
+
+  function subscribeLedger(onChange: (value: LedgerSnapshot) => void) {
+    listeners.add(onChange)
+    onChange(snapshot())
+    return () => listeners.delete(onChange)
+  }
+
+  return {
+    subscribeLedger,
+    subscribe: (onChange) => subscribeLedger(({ items: current }) => onChange(current)),
+    subscribeRejected(listener) {
+      rejectedListeners.add(listener)
+      listener([...rejected.values()])
+      return () => rejectedListeners.delete(listener)
+    },
+    dismissRejected(id) {
+      rejected.delete(id)
+      emitRejected()
+    },
+    async commit(expectedRevision, change) {
+      if (expectedRevision !== revision) {
+        const id = crypto.randomUUID()
+        rejected.set(id, { id, change: clone(change) })
+        emitRejected()
+        onError(new Error('Transaction history changed'))
+        return
+      }
+      for (const id of change.remove) items.delete(id)
+      for (const item of change.put) items.set(item.id, clone(item))
+      revision = crypto.randomUUID()
+      listeners.forEach((listener) => listener(snapshot()))
+    },
+  }
+}
+
 function createProfile(): ProfileRepo & { markSeeded(at: string): void; raw(): UserProfile } {
   let profile: UserProfile = { ...DEFAULT_PROFILE }
   const listeners = new Set<(p: UserProfile) => void>()
@@ -76,11 +123,12 @@ function createProfile(): ProfileRepo & { markSeeded(at: string): void; raw(): U
 /** In-memory DataStore for tests and UI work; behaves like the Firestore store. */
 export function createMemoryStore(opts: { pending?: boolean } = {}): DataStore {
   const profile = createProfile()
+  const errorHandlers = new Set<(error: Error) => void>()
   const categories = createCollection<import('../types').Category>()
   return {
     wallets: createCollection(),
     categories,
-    transactions: createCollection(),
+    transactions: createLedger((error) => errorHandlers.forEach((handler) => handler(error))),
     budgets: createCollection(),
     profile,
     async seedDefaults() {
@@ -94,8 +142,9 @@ export function createMemoryStore(opts: { pending?: boolean } = {}): DataStore {
       onChange(opts.pending ?? false)
       return () => {}
     },
-    onWriteError() {
-      return () => {}
+    onWriteError(handler) {
+      errorHandlers.add(handler)
+      return () => errorHandlers.delete(handler)
     },
   }
 }

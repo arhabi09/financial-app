@@ -5,17 +5,21 @@ import {
   doc,
   getDoc,
   getDocFromCache,
+  getDocFromServer,
   onSnapshot,
   runTransaction,
   setDoc,
   updateDoc,
+  writeBatch,
+  waitForPendingWrites,
   type DocumentReference,
   type DocumentSnapshot,
   type Firestore,
 } from 'firebase/firestore'
 import { buildDefaultCategories } from '../defaults'
-import { DEFAULT_PROFILE, type CollectionRepo, type DataStore, type ProfileRepo } from '../store'
-import type { UserProfile } from '../types'
+import { DEFAULT_PROFILE, LEDGER_REVISION_ID, type CollectionRepo, type DataStore, type LedgerRepo, type ProfileRepo } from '../store'
+import type { Transaction, UserProfile } from '../types'
+import { createLedgerJournal } from './ledgerJournal'
 
 const COLLECTIONS = ['wallets', 'categories', 'transactions', 'budgets'] as const
 
@@ -87,6 +91,72 @@ function createCollectionRepo<T extends { id: string }>(
   }
 }
 
+function createLedger(db: Firestore, path: string, onError: ErrorSink): LedgerRepo {
+  const col = collection(db, path)
+  const receipt = (id: string) => doc(col.parent!, 'ledgerReceipts', id)
+  const journal = createLedgerJournal(path)
+  let checking = false
+
+  async function reconcileJournal() {
+    const entries = journal.queued()
+    if (!entries.length || checking) return
+    checking = true
+    try {
+      // Restored IndexedDB writes have no original commit callback after a restart.
+      await waitForPendingWrites(db)
+      await Promise.all(entries.map(async ({ id }) => {
+        const saved = await getDocFromServer(receipt(id))
+        if (saved.exists()) journal.remove(id)
+        else journal.reject(id)
+      }))
+    } catch {
+      // An unavailable server never turns a pending entry into a rejection.
+    } finally {
+      checking = false
+    }
+  }
+
+  const subscribeLedger: LedgerRepo['subscribeLedger'] = (onChange, onReadError) =>
+    onSnapshot(col, { includeMetadataChanges: true }, (snapshot) => {
+      const revision = snapshot.docs.find((entry) => entry.id === LEDGER_REVISION_ID)?.data().token
+      const transactions = snapshot.docs.filter((entry) => entry.id !== LEDGER_REVISION_ID)
+      onChange({
+        revision: typeof revision === 'string' ? revision : null,
+        items: transactions.map((entry) => ({ ...entry.data(), id: entry.id }) as Transaction),
+        pendingIds: new Set(transactions.filter((entry) => entry.metadata.hasPendingWrites).map((entry) => entry.id)),
+      })
+      if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) void reconcileJournal()
+    }, onReadError ?? onError)
+
+  return {
+    subscribeLedger,
+    subscribe: (onChange, onReadError) => subscribeLedger(({ items }) => onChange(items), onReadError),
+    subscribeRejected(listener) {
+      const off = journal.subscribe(listener)
+      void reconcileJournal()
+      return off
+    },
+    dismissRejected: journal.remove,
+    commit(expectedRevision, change) {
+      const token = crypto.randomUUID()
+      const batch = writeBatch(db)
+      batch.set(doc(col, LEDGER_REVISION_ID), { token, previous: expectedRevision })
+      batch.set(receipt(token), { token })
+      for (const id of change.remove) batch.delete(doc(col, id))
+      for (const { id, ...fields } of change.put) batch.set(doc(col, id), withoutUndefined(fields))
+      journal.queue(token, change)
+      void batch.commit().then(
+        () => journal.remove(token),
+        (error: Error) => {
+          journal.reject(token)
+          onError(error)
+        },
+      )
+      return Promise.resolve()
+    },
+  }
+}
+
 function createProfileRepo(ref: DocumentReference, onError: ErrorSink): ProfileRepo {
   const fromSnap = (snap: DocumentSnapshot): UserProfile => ({
     ...DEFAULT_PROFILE,
@@ -122,7 +192,7 @@ export function createFirestoreStore(db: Firestore, uid: string): DataStore {
   return {
     wallets: createCollectionRepo(db, `${base}/wallets`, onError),
     categories: createCollectionRepo(db, `${base}/categories`, onError),
-    transactions: createCollectionRepo(db, `${base}/transactions`, onError),
+    transactions: createLedger(db, `${base}/transactions`, onError),
     budgets: createCollectionRepo(db, `${base}/budgets`, onError),
     profile: createProfileRepo(profileRef, onError),
 

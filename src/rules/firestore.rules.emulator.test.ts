@@ -4,7 +4,8 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing'
-import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { doc, getDoc, setDoc, writeBatch } from 'firebase/firestore'
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 let env: RulesTestEnvironment
@@ -28,13 +29,27 @@ const tx = { type: 'expense', amount: 25000, walletId: 'w1', categoryId: 'defaul
 const budget = { name: 'Makan', amount: 1000000, categoryIds: ['default-food'], period: 'monthly', startDay: 1, archived: false, createdAt: now }
 const category = { name: 'food', nameKey: 'category.food', type: 'expense', icon: 'utensils', color: '#f97316', archived: false, createdAt: now }
 
+function writeTransaction(fields: Record<string, unknown>) {
+  const db = alice()
+  const batch = writeBatch(db)
+  batch.set(doc(db, 'users/alice/transactions/_ledger'), { token: randomUUID(), previous: null })
+  batch.set(doc(db, 'users/alice/transactions/t1'), fields)
+  return batch.commit()
+}
+
+test('transaction writes require a matching ledger update', async () => {
+  await assertFails(setDoc(doc(alice(), 'users/alice/transactions/t1'), tx))
+  await assertSucceeds(writeTransaction(tx))
+  await assertFails(writeTransaction(tx))
+})
+
 test('owner can read and write own profile and subcollections', async () => {
   await assertSucceeds(setDoc(doc(alice(), 'users/alice'), { language: 'id', theme: 'system' }))
   await assertSucceeds(getDoc(doc(alice(), 'users/alice')))
   await assertSucceeds(setDoc(doc(alice(), 'users/alice/wallets/w1'), wallet))
   await assertSucceeds(getDoc(doc(alice(), 'users/alice/wallets/w1')))
   await assertSucceeds(setDoc(doc(alice(), 'users/alice/categories/default-food'), category))
-  await assertSucceeds(setDoc(doc(alice(), 'users/alice/transactions/t1'), tx))
+  await assertSucceeds(writeTransaction(tx))
   await assertSucceeds(setDoc(doc(alice(), 'users/alice/budgets/b1'), budget))
 })
 
@@ -57,15 +72,17 @@ test('paths outside users/{uid} are denied', async () => {
 })
 
 test('transaction amount must be a non-negative integer', async () => {
-  await assertFails(setDoc(doc(alice(), 'users/alice/transactions/t1'), { ...tx, amount: -1 }))
-  await assertFails(setDoc(doc(alice(), 'users/alice/transactions/t1'), { ...tx, amount: 1.5 }))
-  await assertFails(setDoc(doc(alice(), 'users/alice/transactions/t1'), { ...tx, amount: '25000' }))
-  await assertSucceeds(setDoc(doc(alice(), 'users/alice/transactions/t1'), { ...tx, amount: 25000 }))
+  await assertFails(writeTransaction({ ...tx, amount: -1 }))
+  await assertFails(writeTransaction({ ...tx, amount: 1.5 }))
+  await assertFails(writeTransaction({ ...tx, amount: '25000' }))
+  await assertSucceeds(writeTransaction({ ...tx, amount: 25000 }))
 })
 
 test('transaction type must be income|expense|transfer', async () => {
-  await assertFails(setDoc(doc(alice(), 'users/alice/transactions/t1'), { ...tx, type: 'gift' }))
-  await assertSucceeds(setDoc(doc(alice(), 'users/alice/transactions/t1'), { ...tx, type: 'transfer', toWalletId: 'w2' }))
+  await assertFails(writeTransaction({ ...tx, type: 'gift' }))
+  const { categoryId: _category, ...rest } = tx
+  await assertFails(writeTransaction({ ...rest, type: 'transfer', toWalletId: 'w1' }))
+  await assertSucceeds(writeTransaction({ ...rest, type: 'transfer', toWalletId: 'w2' }))
 })
 
 test('wallet initialBalance must be a non-negative integer', async () => {
@@ -105,4 +122,37 @@ test('opening balance can increase but cannot decrease on an existing wallet', a
   await assertFails(setDoc(ref, { ...wallet, initialBalance: 20000 }))
   await assertSucceeds(setDoc(ref, { ...wallet, name: 'Cash' }))
   await assertSucceeds(setDoc(ref, { ...wallet, initialBalance: 70000 }))
+})
+
+test('linked fees require a matching transfer and its deletion cannot leave the fee behind', async () => {
+  const db = alice()
+  const root = 'users/alice/transactions'
+  const revision = doc(db, root + '/_ledger')
+  const transferRef = doc(db, root + '/transfer')
+  const feeRef = doc(db, root + '/fee-transfer')
+  const fee = { ...tx, categoryId: 'default-adminFee', linkedTransferId: 'transfer' }
+  const { categoryId: _category, ...transfer } = tx
+  const first = randomUUID()
+
+  const orphan = writeBatch(db)
+  orphan.set(revision, { token: randomUUID(), previous: null })
+  orphan.set(feeRef, fee)
+  await assertFails(orphan.commit())
+
+  const paired = writeBatch(db)
+  paired.set(revision, { token: first, previous: null })
+  paired.set(transferRef, { ...transfer, type: 'transfer', toWalletId: 'w2' })
+  paired.set(feeRef, fee)
+  await assertSucceeds(paired.commit())
+
+  const partialDelete = writeBatch(db)
+  partialDelete.set(revision, { token: randomUUID(), previous: first })
+  partialDelete.delete(transferRef)
+  await assertFails(partialDelete.commit())
+
+  const pairedDelete = writeBatch(db)
+  pairedDelete.set(revision, { token: randomUUID(), previous: first })
+  pairedDelete.delete(transferRef)
+  pairedDelete.delete(feeRef)
+  await assertSucceeds(pairedDelete.commit())
 })

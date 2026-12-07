@@ -20,6 +20,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <SummaryPage /> },
           { path: 'transactions', element: <TransactionsPage /> },
           { path: 'transactions/new', element: <AddTransactionPage /> },
+          { path: 'transactions/:id/edit', element: <AddTransactionPage /> },
           { path: 'budgets', element: <BudgetsPage /> },
           { path: 'more', element: <MorePage /> },
           { path: 'more/wallets', element: <WalletsPage /> },

@@ -1,7 +1,4 @@
-import {
-  ArrowLeft, Briefcase, Car, Clapperboard, Ellipsis, Gift, GraduationCap, HandHeart,
-  HeartPulse, Landmark, Plus, Receipt, ShoppingBag, Tag, Utensils, Wallet as WalletIcon,
-} from 'lucide-react'
+import { ArrowLeft, Plus, Tag } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -12,14 +9,11 @@ import { getCategoryName } from '@/data/categoryName'
 import { useStore } from '@/data/StoreProvider'
 import type { CollectionRepo } from '@/data/store'
 import type { Category, CategoryType, Transaction, Wallet, WalletType } from '@/data/types'
+import { entryIcons as icons } from '@/lib/entryIcons'
+import { localToday } from '@/lib/date'
 import { formatRupiah } from '@/lib/money'
 import { walletBalances } from './walletBalance'
 
-const icons = {
-  wallet: WalletIcon, landmark: Landmark, tag: Tag, utensils: Utensils, car: Car,
-  'shopping-bag': ShoppingBag, receipt: Receipt, clapperboard: Clapperboard, 'heart-pulse': HeartPulse,
-  'graduation-cap': GraduationCap, ellipsis: Ellipsis, briefcase: Briefcase, gift: Gift, 'hand-heart': HandHeart,
-}
 const walletTypes = ['cash', 'bank', 'ewallet', 'other'] as const satisfies readonly WalletType[]
 const categoryTypes = ['income', 'expense'] as const satisfies readonly CategoryType[]
 const selectClass = 'h-11 w-full rounded-lg border bg-background px-3 text-base'
@@ -34,7 +28,7 @@ interface Entry {
   createdAt: string
 }
 
-function useCollection<T extends { id: string }>(repo: CollectionRepo<T>) {
+function useCollection<T extends { id: string }>(repo: Pick<CollectionRepo<T>, 'subscribe'>) {
   const [items, setItems] = useState<T[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -155,7 +149,7 @@ interface ManageProps<T extends Entry> {
   kind: 'wallets' | 'categories'
   repo: CollectionRepo<T>
   name(item: T): string
-  balance?(item: T): number | undefined
+  balance?(item: T): bigint | undefined
   opening?(item: T): number
   ready?: boolean
   retryRelated?: () => void
@@ -263,13 +257,6 @@ function newEntry() {
   return { id: crypto.randomUUID(), archived: false, createdAt: new Date().toISOString() }
 }
 
-function localToday() {
-  const date = new Date()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
 export function WalletsPage() {
   const store = useStore()
   const { items: transactions, failed, retry } = useCollection<Transaction>(store.transactions)
@@ -281,7 +268,7 @@ export function WalletsPage() {
     ready={transactions !== null && !failed}
     retryRelated={failed ? retry : undefined}
     name={wallet => wallet.name}
-    balance={wallet => transactions ? wallet.initialBalance + (balances.get(wallet.id) ?? 0) : undefined}
+    balance={wallet => transactions ? BigInt(wallet.initialBalance) + (balances.get(wallet.id) ?? 0n) : undefined}
     opening={wallet => wallet.initialBalance}
     save={async (wallet, { name, type, icon, color }, initialBalance, original) => {
       if (!wallet) {

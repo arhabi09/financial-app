@@ -14,6 +14,33 @@ export interface CollectionRepo<T extends { id: string }> {
   remove(id: string): Promise<void>
 }
 
+export const LEDGER_REVISION_ID = '_ledger'
+
+export interface LedgerSnapshot {
+  items: Transaction[]
+  revision: string | null
+  pendingIds: ReadonlySet<string>
+}
+
+export interface LedgerChange {
+  put: Transaction[]
+  remove: string[]
+}
+
+export interface RejectedLedgerChange {
+  id: string
+  change: LedgerChange
+}
+
+export interface LedgerRepo {
+  subscribe: CollectionRepo<Transaction>['subscribe']
+  subscribeLedger(onChange: (snapshot: LedgerSnapshot) => void, onReadError?: (error: Error) => void): Unsubscribe
+  /** Queue an atomic change. Server rejections are reported through onWriteError. */
+  commit(expectedRevision: string | null, change: LedgerChange): Promise<void>
+  subscribeRejected(onChange: (changes: RejectedLedgerChange[]) => void): Unsubscribe
+  dismissRejected(id: string): void
+}
+
 export interface ProfileRepo {
   subscribe(onChange: (profile: UserProfile) => void): Unsubscribe
   /** Defaults to `{ language: 'id', theme: 'system' }`. */
@@ -24,7 +51,7 @@ export interface ProfileRepo {
 export interface DataStore {
   wallets: CollectionRepo<Wallet>
   categories: CollectionRepo<Category>
-  transactions: CollectionRepo<Transaction>
+  transactions: LedgerRepo
   budgets: CollectionRepo<Budget>
   profile: ProfileRepo
   /** Creates the default categories once per user; safe to call repeatedly and concurrently. */
