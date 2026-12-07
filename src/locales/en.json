@@ -207,5 +207,21 @@
       "custom": "One-time"
     },
     "historySettings": "History uses your current budget settings."
+  },
+  "summary": {
+    "month": "Month",
+    "year": "Year",
+    "periodMode": "Reporting period",
+    "net": "Net",
+    "closingBalance": "Closing balance",
+    "spendingByCategory": "Spending by category",
+    "activeBudgets": "Current budgets",
+    "noCurrentBudget": "No budgets are running right now.",
+    "noExpenses": "No expenses in this period.",
+    "uncategorized": "Uncategorized",
+    "cashFlow": "Monthly cash flow",
+    "noCashFlow": "No income or expenses this year.",
+    "monthlyValues": "View monthly figures",
+    "topCategories": "Top spending categories"
   }
 }

@@ -1,5 +1,5 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, CloudOff, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -7,91 +7,19 @@ import { getCategoryName } from '@/data/categoryName'
 import { useStore } from '@/data/StoreProvider'
 import type { Budget } from '@/data/types'
 import { TransactionLoadState } from '@/features/transactions/TransactionLoadState'
-import { useTransactionData, type TransactionData } from '@/features/transactions/useTransactionData'
-import { formatDate, localToday } from '@/lib/date'
+import type { TransactionData } from '@/features/transactions/useTransactionData'
+import { formatDate } from '@/lib/date'
 import { formatRupiah } from '@/lib/money'
 import { BudgetEditor } from './BudgetEditor'
 import { budgetPeriod, measureBudget, nextPeriod, previousPeriod } from './budgetPeriods'
 
-const barColors = { good: 'bg-emerald-600', warning: 'bg-amber-500', over: 'bg-red-600' }
-
-function useBudgetToday() {
-  const [today, setToday] = useState(localToday)
-  useEffect(() => {
-    let timer: number
-    function refresh() {
-      window.clearTimeout(timer)
-      setToday(localToday())
-      const midnight = new Date()
-      midnight.setHours(24, 0, 0, 0)
-      timer = window.setTimeout(refresh, midnight.getTime() - Date.now())
-    }
-    refresh()
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('visibilitychange', refresh)
-    }
-  }, [])
-  return today
-}
-
-function useBudgetData() {
-  const store = useStore()
-  const transaction = useTransactionData()
-  const [budgets, setBudgets] = useState<Budget[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => store.budgets.subscribe(setBudgets, () => setFailed(true)), [store, attempt])
-  function retry() {
-    setBudgets(null)
-    setFailed(false)
-    setAttempt(value => value + 1)
-    transaction.retry()
-  }
-  return { budgets, data: transaction.data, failed: failed || transaction.failed, retry }
-}
-
-function BudgetProgress({ budget, range, data, today }: {
-  budget: Budget
-  range: ReturnType<typeof budgetPeriod>
-  data: TransactionData
-  today: string
-}) {
-  const { t, i18n } = useTranslation()
-  const language = i18n.language === 'en' ? 'en' : 'id'
-  const { used, remaining, daysLeft, tone, percent } = measureBudget(budget, range, data.items, today)
-  const periodState = today < range.start ? 'upcoming' : today > range.end ? 'ended' : 'remainingDays'
-
-  return <div className="space-y-3">
-    <p className="text-sm text-muted-foreground">
-      {formatDate(range.start, language, 'short')} – {formatDate(range.end, language, 'short')}
-    </p>
-    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-      <div>
-        <dt className="text-muted-foreground">{t('budget.used')}</dt>
-        <dd className="break-words font-semibold tabular-nums">{formatRupiah(used)}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">{t(remaining < 0n ? 'budget.exceeded' : 'budget.remaining')}</dt>
-        <dd className="break-words font-semibold tabular-nums">{formatRupiah(remaining < 0n ? -remaining : remaining)}</dd>
-      </div>
-    </dl>
-    <div role="progressbar" aria-label={t('budget.progress')} aria-valuemin={0} aria-valuemax={100}
-      aria-valuenow={Math.min(percent, 100)} aria-valuetext={`${percent}%`}
-      className="h-2 overflow-hidden rounded-full bg-muted">
-      <div className={`h-full rounded-full ${barColors[tone]}`} style={{ width: `${Math.min(percent, 100)}%` }} />
-    </div>
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-      <span>{t(`budget.${periodState}`, { count: daysLeft })}</span>
-      <span className="tabular-nums">{percent}% · {formatRupiah(budget.amount)}</span>
-    </div>
-  </div>
-}
+import { useLocalToday } from '@/lib/useLocalToday'
+import { BudgetProgress } from './BudgetProgress'
+import { useBudgetData } from './useBudgetData'
 
 function BudgetCards({ budgets, data }: { budgets: Budget[]; data: TransactionData }) {
   const { t } = useTranslation()
-  const today = useBudgetToday()
+  const today = useLocalToday()
   function cards(items: Budget[]) {
     return <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {items.map(budget => <li key={budget.id} className="min-w-0 rounded-xl border bg-card p-4">
@@ -142,7 +70,7 @@ function BudgetDetail({ budget, data }: { budget: Budget; data: TransactionData 
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
-  const today = useBudgetToday()
+  const today = useLocalToday()
   const range = budgetPeriod(budget, reference ?? today)
   const previous = previousPeriod(budget, range)
   const next = nextPeriod(budget, range, today)
