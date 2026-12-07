@@ -11,3 +11,10 @@ export function formatDate(iso: string, lang: Language, style: 'short' | 'long')
     year: 'numeric',
   }).format(new Date(y, m - 1, d))
 }
+
+export function localToday() {
+  const date = new Date()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}

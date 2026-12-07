@@ -7,6 +7,7 @@ import {
   type Auth,
 } from 'firebase/auth'
 import {
+  CACHE_SIZE_UNLIMITED,
   connectFirestoreEmulator,
   initializeFirestore,
   persistentLocalCache,
@@ -35,7 +36,7 @@ export function getFirebase(): FirebaseHandles {
   })
   // Offline cache in IndexedDB, shared safely between browser tabs.
   const db = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    localCache: persistentLocalCache({ cacheSizeBytes: CACHE_SIZE_UNLIMITED, tabManager: persistentMultipleTabManager() }),
   })
   // initializeAuth (not getAuth) so no popup/redirect resolver is bundled — works in the Capacitor WebView.
   const auth = initializeAuth(app, {

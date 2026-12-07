@@ -1,3 +1,4 @@
+import { readLedger, runLedgerContract } from '../ledgerContract'
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth'
 import {
@@ -78,4 +79,28 @@ test('subscribePending is true until server acks', async () => {
   await enableNetwork(db)
   await vi.waitFor(() => expect(seen.at(-1)).toBe(false), { timeout: 10000 })
   off()
+})
+
+describe('Firestore transaction ledger', () => {
+  runLedgerContract(freshStore)
+})
+
+test('offline transaction appears pending and clears after synchronization', async () => {
+  const store = await freshStore()
+  const start = await readLedger(store, snapshot => snapshot.items.length === 0)
+  const transaction = {
+    id: 'offline-income', type: 'income' as const, amount: 15000,
+    walletId: 'w1', categoryId: 'default-salary', note: '',
+    date: '2026-11-13', createdAt: '2026-11-13T00:00:00.000Z', updatedAt: '2026-11-13T00:00:00.000Z',
+  }
+  await disableNetwork(db)
+  try {
+    await store.transactions.commit(start.revision, { put: [transaction], remove: [] })
+    const pending = await readLedger(store, snapshot => snapshot.pendingIds.has(transaction.id))
+    expect(pending.items).toEqual([transaction])
+  } finally {
+    await enableNetwork(db)
+  }
+  const synced = await readLedger(store, snapshot => snapshot.items.length === 1 && !snapshot.pendingIds.size)
+  expect(synced.items).toEqual([transaction])
 })

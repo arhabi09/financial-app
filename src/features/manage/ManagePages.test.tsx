@@ -48,8 +48,13 @@ test('wallet balance includes transfers and expenses and rejects a reduction of 
   const date = '2026-01-01'
   const fields = { date, note: '', createdAt: date, updatedAt: date }
   await store.wallets.create({ id: 'cash', name: 'Tunai', type: 'cash', initialBalance: 100000, icon: 'wallet', color: '#222222', archived: false, createdAt: date })
-  await store.transactions.create({ ...fields, id: 'in', walletId: 'bank', toWalletId: 'cash', type: 'transfer', amount: 20000 })
-  await store.transactions.create({ ...fields, id: 'out', walletId: 'cash', type: 'expense', amount: 30000 })
+  await store.transactions.commit(null, {
+    put: [
+      { ...fields, id: 'in', walletId: 'bank', toWalletId: 'cash', type: 'transfer', amount: 20000 },
+      { ...fields, id: 'out', walletId: 'cash', type: 'expense', amount: 30000 },
+    ],
+    remove: [],
+  })
   const user = userEvent.setup()
   renderApp('/more/wallets', { store })
   const row = await screen.findByRole('listitem')

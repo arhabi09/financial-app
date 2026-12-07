@@ -34,10 +34,43 @@ service cloud.firestore {
     }
 
     function validTransaction(d) {
-      return isNonNegativeInt(d.amount)
-        && d.type in ['income', 'expense', 'transfer']
-        && d.walletId is string
-        && d.date is string;
+      return isNonNegativeInt(d.amount) && d.amount > 0 && d.amount <= 9007199254740991
+        && d.walletId is string && d.note is string
+        && d.createdAt is string && d.updatedAt is string
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (!('linkedTransferId' in d) || (d.type == 'expense' && d.linkedTransferId is string))
+        && (d.type == 'transfer'
+          ? d.toWalletId is string && d.toWalletId != d.walletId && !('categoryId' in d)
+          : d.type in ['income', 'expense'] && d.categoryId is string && !('toWalletId' in d));
+    }
+
+    function validRevision(d, previous) {
+      return d.keys().hasOnly(['token', 'previous'])
+        && d.previous == previous && d.token is string
+        && d.token.size() == 36 && d.token != previous;
+    }
+
+    function advancesLedger(uid) {
+      let path = /databases/$(database)/documents/users/$(uid)/transactions/_ledger;
+      let previous = exists(path) ? get(path).data.token : null;
+      return existsAfter(path) && getAfter(path).data.token != previous;
+    }
+
+    function feeMatchesTransfer(fee, transfer) {
+      return transfer.type == 'transfer' && fee.type == 'expense'
+        && fee.walletId == transfer.walletId && fee.date == transfer.date;
+    }
+
+    function validFeeLink(uid, id, data) {
+      let parent = /databases/$(database)/documents/users/$(uid)/transactions/$(data.linkedTransferId);
+      return id == 'fee-' + data.linkedTransferId && data.categoryId == 'default-adminFee'
+        && existsAfter(parent) && feeMatchesTransfer(data, getAfter(parent).data);
+    }
+
+    function keepsLinkedFee(uid, id, data) {
+      let feeId = 'fee-' + id;
+      let fee = /databases/$(database)/documents/users/$(uid)/transactions/$(feeId);
+      return !existsAfter(fee) || (data != null && feeMatchesTransfer(getAfter(fee).data, data));
     }
 
     function validBudget(d) {
@@ -61,9 +94,26 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validCategory(request.resource.data);
       }
+      match /transactions/_ledger {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && validRevision(request.resource.data, null);
+        allow update: if isOwner(uid) && validRevision(request.resource.data, resource.data.token);
+      }
       match /transactions/{id} {
-        allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid) && validTransaction(request.resource.data);
+        allow read: if isOwner(uid);
+        allow delete: if id != '_ledger' && isOwner(uid)
+          && advancesLedger(uid) && keepsLinkedFee(uid, id, null);
+        allow create, update: if id != '_ledger' && isOwner(uid)
+          && advancesLedger(uid) && validTransaction(request.resource.data)
+          && (id.matches('^fee-.*$')
+            ? 'linkedTransferId' in request.resource.data && validFeeLink(uid, id, request.resource.data)
+            : !('linkedTransferId' in request.resource.data) && keepsLinkedFee(uid, id, request.resource.data));
+      }
+      match /ledgerReceipts/{token} {
+        allow get: if isOwner(uid);
+        allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(['token'])
+          && request.resource.data.token == token && advancesLedger(uid)
+          && getAfter(/databases/$(database)/documents/users/$(uid)/transactions/_ledger).data.token == token;
       }
       match /budgets/{id} {
         allow read, delete: if isOwner(uid);
