@@ -156,3 +156,17 @@ test('linked fees require a matching transfer and its deletion cannot leave the 
   pairedDelete.delete(feeRef)
   await assertSucceeds(pairedDelete.commit())
 })
+
+test('budget validates its configured cycle and category selection', async () => {
+  const ref = doc(alice(), 'users/alice/budgets/b1')
+  await assertFails(setDoc(ref, { ...budget, startDay: 29 }))
+  await assertFails(setDoc(ref, { ...budget, categoryIds: [] }))
+  await assertFails(setDoc(ref, { ...budget, categoryIds: ['default-food', 'default-food'] }))
+  await assertFails(setDoc(ref, { ...budget, period: 'weekly', startDay: 7 }))
+  await assertSucceeds(setDoc(ref, { ...budget, period: 'weekly', startDay: 0 }))
+  const { startDay: _startDay, ...base } = budget
+  await assertFails(setDoc(ref, { ...base, period: 'custom', startDate: '2026-12-31', endDate: '2026-12-01' }))
+  await assertFails(setDoc(ref, { ...base, period: 'custom', startDate: '2026-02-01', endDate: '2026-02-30' }))
+  await assertFails(setDoc(ref, { ...base, period: 'custom', startDate: '2026-12-01', endDate: '2026-13-01' }))
+  await assertSucceeds(setDoc(ref, { ...base, period: 'custom', startDate: '2026-12-01', endDate: '2026-12-31' }))
+})

@@ -1,7 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { RequireAuth } from '@/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { BudgetsPage } from '@/features/budgets/BudgetsPage'
+import { BudgetDetailPage, BudgetsPage } from '@/features/budgets/BudgetsPage'
 import { CategoriesPage, WalletsPage } from '@/features/manage/ManagePages'
 import { MorePage } from '@/features/more/MorePage'
 import { SummaryPage } from '@/features/summary/SummaryPage'
@@ -22,6 +22,7 @@ export const routes: RouteObject[] = [
           { path: 'transactions/new', element: <AddTransactionPage /> },
           { path: 'transactions/:id/edit', element: <AddTransactionPage /> },
           { path: 'budgets', element: <BudgetsPage /> },
+          { path: 'budgets/:id', element: <BudgetDetailPage /> },
           { path: 'more', element: <MorePage /> },
           { path: 'more/wallets', element: <WalletsPage /> },
           { path: 'more/categories', element: <CategoriesPage /> },
