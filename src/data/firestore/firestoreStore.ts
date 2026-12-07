@@ -59,11 +59,11 @@ function createCollectionRepo<T extends { id: string }>(
   const col = collection(db, path)
   const fromSnap = (snap: DocumentSnapshot) => ({ ...snap.data(), id: snap.id }) as T
   return {
-    subscribe(onChange) {
+    subscribe(onChange, onReadError) {
       return onSnapshot(
         col,
         (snap) => onChange(snap.docs.map(fromSnap)),
-        (e) => onError(e),
+        onReadError ?? onError,
       )
     },
     async get(id) {

@@ -98,3 +98,11 @@ test('profile language must be id|en and theme light|dark|system', async () => {
 test('unknown subcollections are denied', async () => {
   await assertFails(setDoc(doc(alice(), 'users/alice/secrets/x'), { a: 1 }))
 })
+
+test('opening balance can increase but cannot decrease on an existing wallet', async () => {
+  const ref = doc(alice(), 'users/alice/wallets/w1')
+  await assertSucceeds(setDoc(ref, wallet))
+  await assertFails(setDoc(ref, { ...wallet, initialBalance: 20000 }))
+  await assertSucceeds(setDoc(ref, { ...wallet, name: 'Cash' }))
+  await assertSucceeds(setDoc(ref, { ...wallet, initialBalance: 70000 }))
+})

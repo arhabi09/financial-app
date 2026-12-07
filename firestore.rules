@@ -52,7 +52,10 @@ service cloud.firestore {
 
       match /wallets/{id} {
         allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid) && validWallet(request.resource.data);
+        allow create: if isOwner(uid) && validWallet(request.resource.data);
+        // Prevent a stale offline edit from reducing funds already used on another device.
+        allow update: if isOwner(uid) && validWallet(request.resource.data)
+          && request.resource.data.initialBalance >= resource.data.initialBalance;
       }
       match /categories/{id} {
         allow read, delete: if isOwner(uid);

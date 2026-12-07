@@ -64,5 +64,68 @@
   "common": {
     "retry": "Try again",
     "cancel": "Cancel"
+  },
+  "manage": {
+    "title": {
+      "wallets": "Wallets",
+      "categories": "Categories"
+    },
+    "add": {
+      "wallets": "Add wallet",
+      "categories": "Add category"
+    },
+    "edit": {
+      "wallets": "Edit wallet",
+      "categories": "Edit category"
+    },
+    "empty": {
+      "wallets": "No active wallets.",
+      "categories": "No active categories."
+    },
+    "name": "Name",
+    "type": "Type",
+    "opening": "Opening balance",
+    "icon": "Icon",
+    "color": "Color",
+    "save": "Save",
+    "editAction": "Edit",
+    "editNamed": "Edit {{name}}",
+    "archive": "Archive",
+    "archiveNamed": "Archive {{name}}",
+    "restore": "Restore",
+    "restoreNamed": "Restore {{name}}",
+    "archived": "Archived",
+    "loading": "Loading data…",
+    "invalidName": "Enter a name.",
+    "invalidBalance": "The opening balance must be a nonnegative whole Rupiah amount.",
+    "minimumBalance": "You can only increase this wallet’s opening balance. It is currently {{amount}}.",
+    "writeFailed": "Could not save changes. Try again.",
+    "types": {
+      "cash": "Cash",
+      "bank": "Bank account",
+      "ewallet": "Digital wallet",
+      "other": "Other",
+      "income": "Income",
+      "expense": "Expenses"
+    },
+    "icons": {
+      "wallet": "Wallet",
+      "landmark": "Bank",
+      "tag": "Tag",
+      "utensils": "Utensils",
+      "car": "Car",
+      "shopping-bag": "Shopping bag",
+      "receipt": "Receipt",
+      "clapperboard": "Film",
+      "heart-pulse": "Health",
+      "graduation-cap": "Education",
+      "ellipsis": "Other",
+      "briefcase": "Work",
+      "gift": "Gift",
+      "hand-heart": "Donation"
+    },
+    "readFailed": "Could not load data.",
+    "syncFailed": "Could not sync a change. Check your data and try again.",
+    "dismiss": "Dismiss"
   }
 }

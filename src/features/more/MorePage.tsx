@@ -1,3 +1,5 @@
+import { ChevronRight, Tag, Wallet } from 'lucide-react'
+import { Link } from 'react-router'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/auth/AuthProvider'
@@ -112,6 +114,18 @@ export function MorePage() {
   return (
     <section className="space-y-4 p-4">
       <h1 className="text-2xl font-semibold">{t('page.more')}</h1>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([
+          ['/more/wallets', 'manage.title.wallets', Wallet],
+          ['/more/categories', 'manage.title.categories', Tag],
+        ] as const).map(([to, label, Icon]) => (
+          <Link key={to} to={to} className="flex min-h-14 items-center gap-3 rounded-xl border px-4 font-medium hover:bg-accent">
+            <Icon size={20} aria-hidden="true" />
+            <span className="flex-1">{t(label)}</span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
       <OptionGroup
         title={t('settings.language')}
         name="language"
