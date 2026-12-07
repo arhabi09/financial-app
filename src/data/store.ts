@@ -5,7 +5,7 @@ export type Unsubscribe = () => void
 /** One Firestore subcollection (or its in-memory twin). Writes resolve once applied locally. */
 export interface CollectionRepo<T extends { id: string }> {
   /** Called immediately with the current items, then on every change. */
-  subscribe(onChange: (items: T[]) => void): Unsubscribe
+  subscribe(onChange: (items: T[]) => void, onReadError?: (error: Error) => void): Unsubscribe
   get(id: string): Promise<T | undefined>
   /** The caller supplies the id. */
   create(item: T): Promise<void>

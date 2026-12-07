@@ -64,5 +64,68 @@
   "common": {
     "retry": "Coba lagi",
     "cancel": "Batal"
+  },
+  "manage": {
+    "title": {
+      "wallets": "Dompet",
+      "categories": "Kategori"
+    },
+    "add": {
+      "wallets": "Tambah dompet",
+      "categories": "Tambah kategori"
+    },
+    "edit": {
+      "wallets": "Edit dompet",
+      "categories": "Edit kategori"
+    },
+    "empty": {
+      "wallets": "Belum ada dompet aktif.",
+      "categories": "Belum ada kategori aktif."
+    },
+    "name": "Nama",
+    "type": "Jenis",
+    "opening": "Saldo awal",
+    "icon": "Ikon",
+    "color": "Warna",
+    "save": "Simpan",
+    "editAction": "Edit",
+    "editNamed": "Edit {{name}}",
+    "archive": "Arsipkan",
+    "archiveNamed": "Arsipkan {{name}}",
+    "restore": "Pulihkan",
+    "restoreNamed": "Pulihkan {{name}}",
+    "archived": "Arsip",
+    "loading": "Memuat data…",
+    "invalidName": "Isi nama terlebih dahulu.",
+    "invalidBalance": "Saldo awal harus berupa Rupiah utuh dan tidak boleh negatif.",
+    "minimumBalance": "Saldo awal dompet ini hanya bisa dinaikkan. Saldo awal sekarang {{amount}}.",
+    "writeFailed": "Perubahan gagal disimpan. Coba lagi.",
+    "types": {
+      "cash": "Tunai",
+      "bank": "Rekening bank",
+      "ewallet": "Dompet digital",
+      "other": "Lain-lain",
+      "income": "Pemasukan",
+      "expense": "Pengeluaran"
+    },
+    "icons": {
+      "wallet": "Dompet",
+      "landmark": "Bank",
+      "tag": "Label",
+      "utensils": "Alat makan",
+      "car": "Mobil",
+      "shopping-bag": "Tas belanja",
+      "receipt": "Struk",
+      "clapperboard": "Film",
+      "heart-pulse": "Kesehatan",
+      "graduation-cap": "Pendidikan",
+      "ellipsis": "Lain-lain",
+      "briefcase": "Pekerjaan",
+      "gift": "Hadiah",
+      "hand-heart": "Donasi"
+    },
+    "readFailed": "Data gagal dimuat.",
+    "syncFailed": "Perubahan gagal disinkronkan. Periksa data dan coba lagi.",
+    "dismiss": "Tutup"
   }
 }
