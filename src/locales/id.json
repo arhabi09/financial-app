@@ -206,5 +206,21 @@
       "custom": "Sekali saja"
     },
     "historySettings": "Riwayat dihitung dengan pengaturan anggaran saat ini."
+  },
+  "summary": {
+    "month": "Bulan",
+    "year": "Tahun",
+    "periodMode": "Tampilan periode",
+    "net": "Selisih",
+    "closingBalance": "Saldo akhir periode",
+    "spendingByCategory": "Pengeluaran per kategori",
+    "activeBudgets": "Anggaran berjalan",
+    "noCurrentBudget": "Belum ada anggaran yang sedang berjalan.",
+    "noExpenses": "Belum ada pengeluaran pada periode ini.",
+    "uncategorized": "Tanpa kategori",
+    "cashFlow": "Arus kas bulanan",
+    "noCashFlow": "Belum ada pemasukan atau pengeluaran tahun ini.",
+    "monthlyValues": "Lihat angka per bulan",
+    "topCategories": "Kategori pengeluaran terbesar"
   }
 }
