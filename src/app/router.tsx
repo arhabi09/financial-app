@@ -4,6 +4,7 @@ import { RegisterPage } from '@/features/auth/RegisterPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { BudgetDetailPage, BudgetsPage } from '@/features/budgets/BudgetsPage'
 import { CategoriesPage, WalletsPage } from '@/features/manage/ManagePages'
+import { FamilyPage } from '@/features/family/FamilyPage'
 import { MorePage } from '@/features/more/MorePage'
 import { SummaryPage } from '@/features/summary/SummaryPage'
 import { AddTransactionPage } from '@/features/transactions/AddTransactionPage'
@@ -26,6 +27,8 @@ export const routes: RouteObject[] = [
           { path: 'budgets', element: <BudgetsPage /> },
           { path: 'budgets/:id', element: <BudgetDetailPage /> },
           { path: 'more', element: <MorePage /> },
+          { path: 'family', element: <FamilyPage /> },
+          { path: 'family/:id', element: <FamilyPage /> },
           { path: 'more/wallets', element: <WalletsPage /> },
           { path: 'more/categories', element: <CategoriesPage /> },
           { path: '*', element: <Navigate to="/" replace /> },
