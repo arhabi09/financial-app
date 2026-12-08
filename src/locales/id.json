@@ -230,5 +230,58 @@
     "noCashFlow": "Belum ada pemasukan atau pengeluaran tahun ini.",
     "monthlyValues": "Lihat angka per bulan",
     "topCategories": "Kategori pengeluaran terbesar"
+  },
+  "family": {
+    "title": "Dompet Keluarga",
+    "create": "Buat grup",
+    "groupName": "Nama grup",
+    "join": "Gabung grup",
+    "code": "Kode undangan",
+    "sendVerification": "Verifikasi email",
+    "verificationSent": "Jika email belum terverifikasi, buka link verifikasi di kotak masuk, lalu coba gabung lagi.",
+    "empty": "Belum ada dompet keluarga. Buat grup atau masukkan kode undangan.",
+    "notAvailable": "Grup ini tidak tersedia untuk akunmu.",
+    "roles": {
+      "owner": "Pemilik",
+      "editor": "Editor",
+      "viewer": "Pembaca"
+    },
+    "total": "Total dana keluarga",
+    "spendingTotal": "Dana belanja",
+    "sources": "Sumber dana",
+    "addSource": "Tambah sumber dana",
+    "sourceKinds": {
+      "spending": "Dana belanja",
+      "savings": "Tabungan"
+    },
+    "noSources": "Belum ada sumber dana.",
+    "record": "Catat transaksi keluarga",
+    "selectSource": "Pilih sumber dana",
+    "from": "Sumber asal",
+    "to": "Sumber tujuan",
+    "history": "Riwayat transaksi keluarga",
+    "noHistory": "Belum ada transaksi keluarga.",
+    "members": "Anggota",
+    "role": "Peran",
+    "memberRole": "Peran {{email}}",
+    "remove": "Cabut akses",
+    "confirmRemove": "Cabut akses {{email}} ke dompet ini?",
+    "invites": "Undangan",
+    "inviteHint": "Buat kode untuk email anggota, lalu bagikan sendiri. Kode berlaku 7 hari dan hanya bisa dipakai sekali.",
+    "makeInvite": "Buat undangan",
+    "inviteCreated": "Kode undangan siap dibagikan.",
+    "codeFor": "Kode undangan untuk {{email}}",
+    "revoke": "Batalkan undangan",
+    "saved": "Perubahan tersimpan.",
+    "errors": {
+      "invalid-invite": "Kode undangan tidak valid, kedaluwarsa, atau sudah dipakai.",
+      "verify-email": "Verifikasi email akun ini sebelum bergabung.",
+      "invalid-entry": "Isi data dengan benar dan gunakan nominal Rupiah bulat.",
+      "insufficient": "Saldo sumber dana tidak cukup.",
+      "source-unavailable": "Sumber dana tidak tersedia.",
+      "permission": "Akses ditolak. Cek peranmu atau email yang diundang.",
+      "offline": "Dompet bersama perlu koneksi internet. Coba lagi saat online.",
+      "generic": "Perubahan gagal diproses. Coba lagi."
+    }
   }
 }

@@ -231,5 +231,58 @@
     "noCashFlow": "No income or expenses this year.",
     "monthlyValues": "View monthly figures",
     "topCategories": "Top spending categories"
+  },
+  "family": {
+    "title": "Family Wallets",
+    "create": "Create group",
+    "groupName": "Group name",
+    "join": "Join group",
+    "code": "Invitation code",
+    "sendVerification": "Verify email",
+    "verificationSent": "If your email is unverified, open the verification link in your inbox, then try joining again.",
+    "empty": "You have no family wallets yet. Create a group or enter an invitation code.",
+    "notAvailable": "This group is unavailable to your account.",
+    "roles": {
+      "owner": "Owner",
+      "editor": "Editor",
+      "viewer": "Viewer"
+    },
+    "total": "Total family funds",
+    "spendingTotal": "Spending funds",
+    "sources": "Funding sources",
+    "addSource": "Add funding source",
+    "sourceKinds": {
+      "spending": "Spending",
+      "savings": "Savings"
+    },
+    "noSources": "No funding sources yet.",
+    "record": "Record family transaction",
+    "selectSource": "Choose a funding source",
+    "from": "Source account",
+    "to": "Destination account",
+    "history": "Family transaction history",
+    "noHistory": "No family transactions yet.",
+    "members": "Members",
+    "role": "Role",
+    "memberRole": "Role for {{email}}",
+    "remove": "Revoke access",
+    "confirmRemove": "Revoke access to this wallet for {{email}}?",
+    "invites": "Invitations",
+    "inviteHint": "Create a code for the member’s email and share it with them. Each code is valid for 7 days and can be used once.",
+    "makeInvite": "Create invitation",
+    "inviteCreated": "The invitation code is ready to share.",
+    "codeFor": "Invitation code for {{email}}",
+    "revoke": "Cancel invitation",
+    "saved": "Changes saved.",
+    "errors": {
+      "invalid-invite": "The invitation code is invalid, expired, or already used.",
+      "verify-email": "Verify this account’s email before joining.",
+      "invalid-entry": "Check the fields and use whole Rupiah amounts.",
+      "insufficient": "The funding source has insufficient funds.",
+      "source-unavailable": "The funding source is unavailable.",
+      "permission": "Access denied. Check your role or which email was invited.",
+      "offline": "Shared wallets require an internet connection. Try again online.",
+      "generic": "Could not process the change. Try again."
+    }
   }
 }

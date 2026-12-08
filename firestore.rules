@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Financial App — only the signed-in owner can touch users/{uid}; everything else is denied.
+// Financial App — private data is scoped to its UID, with explicit membership for family groups.
 // Tested in src/rules/firestore.rules.emulator.test.ts (npm run test:emulator) before every deploy.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -138,6 +138,195 @@ service cloud.firestore {
       match /budgets/{id} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validBudget(request.resource.data);
+      }
+    }
+    function familyPath(id) {
+      return /databases/$(database)/documents/families/$(id);
+    }
+
+    function memberPath(id, uid) {
+      return /databases/$(database)/documents/families/$(id)/members/$(uid);
+    }
+
+    function linkPath(id, uid) {
+      return /databases/$(database)/documents/users/$(uid)/familyLinks/$(id);
+    }
+
+    function invitationPath(id, token) {
+      return /databases/$(database)/documents/families/$(id)/invites/$(token);
+    }
+
+    function familyOwner(id) {
+      return request.auth != null && get(familyPath(id)).data.ownerUid == request.auth.uid;
+    }
+
+    function familyMember(id) {
+      return request.auth != null && exists(memberPath(id, request.auth.uid));
+    }
+
+    function familyEditor(id) {
+      return familyMember(id) && get(memberPath(id, request.auth.uid)).data.role in ['owner', 'editor'];
+    }
+
+    function inviteRole(role) {
+      return role in ['editor', 'viewer'];
+    }
+
+    function validFamilyName(name) {
+      return name is string && name.size() > 0 && name.size() <= 80;
+    }
+
+    function intendedRecipient(invitation) {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email is string && request.auth.token.email.lower() == invitation.email;
+    }
+
+    function revokeKey(email) {
+      return hashing.sha256(email.lower().toUtf8()).toHexString().lower();
+    }
+
+    function revocationPath(id, email) {
+      let key = revokeKey(email);
+      return /databases/$(database)/documents/families/$(id)/revocations/$(key);
+    }
+
+    function freshInvitation(id, invitation) {
+      let path = revocationPath(id, invitation.email);
+      return !exists(path) || invitation.createdAt > get(path).data.revokedAt;
+    }
+
+    function removalIsRecorded(id, uid, email) {
+      let after = getAfter(revocationPath(id, email)).data;
+      return after.uid == uid && after.revokedAt == request.time;
+    }
+
+    function canAcceptInvite(id, uid, member) {
+      let invite = invitationPath(id, member.inviteId);
+      let previous = get(invite).data;
+      return member.inviteId is string && inviteRole(member.role)
+        && intendedRecipient(previous) && previous.expiresAt > request.time
+        && previous.usedBy == null && freshInvitation(id, previous) && member.role == previous.role
+        && getAfter(invite).data.usedBy == uid;
+    }
+
+    function validFamilyMember(id, uid) {
+      let member = request.resource.data;
+      return isOwner(uid) && member.keys().hasOnly(['email', 'role', 'inviteId'])
+        && member.email == request.auth.token.email
+        && ((member.role == 'owner' && member.inviteId == null
+            && getAfter(familyPath(id)).data.ownerUid == uid)
+          || canAcceptInvite(id, uid, member))
+        && existsAfter(linkPath(id, uid));
+    }
+
+    function sourcePath(id, source) {
+      return /databases/$(database)/documents/families/$(id)/sources/$(source);
+    }
+
+    function entryPath(id, entry) {
+      return /databases/$(database)/documents/families/$(id)/entries/$(entry);
+    }
+
+    function safeBalance(value) {
+      return isNonNegativeInt(value) && value <= 9007199254740991;
+    }
+
+    function validFamilyEntry(d) {
+      return d.keys().hasOnly(['type', 'amount', 'fromId', 'toId', 'note', 'actorUid', 'actorEmail', 'createdAt'])
+        && safeBalance(d.amount) && d.amount > 0 && d.fromId is string && d.toId is string
+        && d.note is string && d.note.size() <= 500 && d.actorUid == request.auth.uid
+        && d.actorEmail == request.auth.token.email && d.createdAt == request.time
+        && ((d.type == 'income' && d.fromId == '' && d.toId != '')
+          || (d.type == 'expense' && d.fromId != '' && d.toId == '')
+          || (d.type == 'transfer' && d.fromId != '' && d.toId != '' && d.fromId != d.toId));
+    }
+
+    function sourceWasUpdated(id, source, entry, delta) {
+      let path = sourcePath(id, source);
+      let after = getAfter(path).data;
+      return exists(path) && after.lastEntry == entry && get(path).data.lastEntry != entry
+        && after.balance == get(path).data.balance + delta && safeBalance(after.balance);
+    }
+
+    function validSourceUpdate(id, source) {
+      let next = request.resource.data;
+      let path = entryPath(id, next.lastEntry);
+      let entry = getAfter(path).data;
+      return next.diff(resource.data).affectedKeys().hasOnly(['balance', 'lastEntry'])
+        && next.lastEntry is string && next.lastEntry != resource.data.lastEntry
+        && !exists(path) && existsAfter(path) && safeBalance(next.balance)
+        && ((entry.fromId == source && next.balance == resource.data.balance - entry.amount)
+          || (entry.toId == source && next.balance == resource.data.balance + entry.amount));
+    }
+
+    match /users/{uid}/familyLinks/{id} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && existsAfter(memberPath(id, uid))
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name == getAfter(familyPath(id)).data.name;
+      allow delete: if familyOwner(id) && uid != request.auth.uid && !existsAfter(memberPath(id, uid));
+    }
+
+    match /families/{id} {
+      allow get: if familyMember(id);
+      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerUid', 'name'])
+        && validFamilyName(request.resource.data.name)
+        && getAfter(memberPath(id, request.auth.uid)).data.role == 'owner'
+        && existsAfter(linkPath(id, request.auth.uid));
+
+      match /members/{uid} {
+        allow read: if familyMember(id);
+        allow create: if validFamilyMember(id, uid);
+        allow update: if familyOwner(id) && uid != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+          && inviteRole(request.resource.data.role);
+        allow delete: if familyOwner(id) && uid != request.auth.uid && !existsAfter(linkPath(id, uid)) && removalIsRecorded(id, uid, resource.data.email);
+      }
+
+      match /invites/{token} {
+        allow get: if familyOwner(id) || intendedRecipient(resource.data);
+        allow list, delete: if familyOwner(id);
+        allow create: if familyOwner(id)
+          && request.resource.data.keys().hasOnly(['email', 'role', 'expiresAt', 'usedBy', 'groupName', 'createdAt'])
+          && request.resource.data.email is string && request.resource.data.email.size() <= 320
+          && request.resource.data.groupName == get(familyPath(id)).data.name
+          && inviteRole(request.resource.data.role) && request.resource.data.usedBy == null
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.expiresAt <= request.time + duration.value(8, 'd');
+        allow update: if intendedRecipient(resource.data) && resource.data.usedBy == null
+          && resource.data.expiresAt > request.time && freshInvitation(id, resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy'])
+          && request.resource.data.usedBy == request.auth.uid
+          && !exists(memberPath(id, request.auth.uid))
+          && getAfter(memberPath(id, request.auth.uid)).data.inviteId == token;
+      }
+
+      match /revocations/{key} {
+        allow create, update: if familyOwner(id)
+          && request.resource.data.keys().hasOnly(['uid', 'revokedAt'])
+          && request.resource.data.uid is string && request.resource.data.uid != request.auth.uid
+          && key == revokeKey(get(memberPath(id, request.resource.data.uid)).data.email)
+          && request.resource.data.revokedAt == request.time
+          && !existsAfter(memberPath(id, request.resource.data.uid));
+      }
+
+      match /sources/{source} {
+        allow read: if familyMember(id);
+        allow create: if familyOwner(id)
+          && request.resource.data.keys().hasOnly(['name', 'kind', 'balance', 'lastEntry'])
+          && validFamilyName(request.resource.data.name)
+          && request.resource.data.kind in ['spending', 'savings']
+          && safeBalance(request.resource.data.balance) && request.resource.data.lastEntry == null;
+        allow update: if familyEditor(id) && validSourceUpdate(id, source);
+      }
+
+      match /entries/{entry} {
+        allow read: if familyMember(id);
+        allow create: if familyEditor(id) && validFamilyEntry(request.resource.data)
+          && (request.resource.data.fromId == '' || sourceWasUpdated(id, request.resource.data.fromId, entry, -request.resource.data.amount))
+          && (request.resource.data.toId == '' || sourceWasUpdated(id, request.resource.data.toId, entry, request.resource.data.amount));
       }
     }
   }

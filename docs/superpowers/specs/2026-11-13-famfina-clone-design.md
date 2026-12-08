@@ -21,7 +21,7 @@ Tolok ukur sukses: pemilik bisa mencatat transaksi harian dengan cepat (< 10 det
 
 ## 3. Non-goals (tidak dikerjakan di versi ini)
 
-- Berbagi data atau mengelola keuangan bersama akun lain.
+- Berbagi data pribadi lintas akun. Pencatatan bersama tersedia dalam grup Dompet Keluarga.
 - Login Google / media sosial (bisa ditambah nanti).
 - Export/import backup manual (data sudah aman di cloud).
 - Multi mata uang. **Hanya Rupiah (IDR)**.
@@ -219,3 +219,17 @@ Laptop:  [+ Tambah transaksi] / Ringkasan / Transaksi / Anggaran / Lainnya   (si
 
 - Palet warna dan detail tata letak tiap layar, selama mengikuti bagian 9.
 - Struktur folder di dalam `src/` (per fitur: `src/features/<fitur>`; data: `src/data/`).
+
+## 14. Dompet keluarga
+
+- Satu grup **Dompet Keluarga** bisa memiliki beberapa sumber dana, misalnya Tunai di Rumah, Cash Belanja, dan Tabungan Keluarga. Setiap sumber punya saldo dan riwayat sendiri. Ringkasan grup membedakan total dana keluarga dari dana yang siap dibelanjakan.
+- Akses diberikan per grup lewat undangan. Usulan peran awal meliputi pemilik untuk mengelola akses, editor untuk mencatat, dan viewer untuk melihat. Riwayat mencatat siapa yang membuat atau mengubah transaksi.
+- Saat mencatat transaksi, pilih sumber dana yang dipakai. Transfer antar sumber hanya memindahkan saldo. Tabungan yang sekadar menyisihkan sebagian dari saldo yang sama dicatat sebagai target agar dana tidak dihitung dua kali.
+- Saat dana pribadi ditransfer ke keluarga, anggota hanya melihat sisi transaksi keluarga, nominal, dan siapa yang mengirim. Nama rekening, saldo, dan transaksi pribadi tetap privat. Usulan untuk sumber lama yang mulai dibagikan adalah menampilkan saldo saat mulai berbagi dan transaksi setelahnya.
+- Lingkup awalnya undangan, akses grup, sumber dana, dan pencatatan bersama. Anggaran keluarga dicatat sebagai pengembangan lanjutan.
+
+### Perilaku versi awal
+
+- Pemilik membuat sumber dana baru dengan saldo awal. Setiap anggota bergabung menggunakan kode sekali pakai yang berlaku tujuh hari dan terikat ke email terverifikasi. Pemilik membagikan kode secara manual dan bisa mengubah atau mencabut akses. Mencabut akses juga membatalkan kode lama untuk email itu.
+- Saldo berubah melalui transaksi Firestore saat online. Riwayat bersama bersifat tetap dan mencatat email pencatat. Koreksi dilakukan lewat transaksi penyesuaian.
+- Dana dari luar grup dicatat sebagai pemasukan bersama. Migrasi riwayat dompet lama, transfer terhubung ke dompet pribadi, target tabungan, dan anggaran keluarga masuk lingkup lanjutan.
