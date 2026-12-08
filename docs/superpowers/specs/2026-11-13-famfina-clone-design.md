@@ -5,7 +5,7 @@ Status: Revisi 2, menunggu persetujuan
 
 ## 1. Latar belakang & tujuan
 
-Aplikasi pencatatan keuangan pribadi untuk **satu pengguna (pemilik project)**. Dipakai terutama di **HP Android**, dan juga dari **browser laptop** dengan **data yang sama**. Dibangun dengan React 19, mobile first dan responsif, lalu dibungkus **Capacitor** jadi APK yang di-install langsung (tanpa Play Store). Data disimpan di **Firebase (Firestore)** dengan login email + password.
+Aplikasi pencatatan keuangan pribadi dengan **data pribadi per akun**. Dipakai terutama di **HP Android**, dan juga dari **browser laptop** dengan **data yang sama**. Dibangun dengan React 19, mobile first dan responsif, lalu dibungkus **Capacitor** jadi APK yang di-install langsung (tanpa Play Store). Data disimpan di **Firebase (Firestore)** dengan login email + password.
 
 Tolok ukur sukses: pemilik bisa mencatat transaksi harian dengan cepat (< 10 detik per transaksi), tahu saldo tiap dompet, tahu apakah pengeluaran masih sesuai anggaran, dan melihat ringkasan bulanan/tahunan, baik dari HP maupun laptop.
 
@@ -21,7 +21,7 @@ Tolok ukur sukses: pemilik bisa mencatat transaksi harian dengan cepat (< 10 det
 
 ## 3. Non-goals (tidak dikerjakan di versi ini)
 
-- Banyak pengguna, pendaftaran akun dari aplikasi, berbagi data dengan orang lain.
+- Berbagi data atau mengelola keuangan bersama akun lain.
 - Login Google / media sosial (bisa ditambah nanti).
 - Export/import backup manual (data sudah aman di cloud).
 - Multi mata uang. **Hanya Rupiah (IDR)**.
@@ -43,7 +43,7 @@ Tolok ukur sukses: pemilik bisa mencatat transaksi harian dengan cepat (< 10 det
 |---|---|
 | Framework | React 19 |
 | Bungkus Android | Capacitor |
-| Pengguna | Pemilik sendiri |
+| Pengguna | Setiap akun mengelola data keuangannya sendiri |
 | Penyimpanan | **Firebase Firestore** (revisi 2; sebelumnya lokal saja) |
 | Login | **Email + password** (Firebase Auth) |
 | Lapisan data | **Repository**: implementasi Firestore untuk aplikasi, in-memory untuk test |
@@ -124,7 +124,7 @@ users/{uid}/budgets/{id}        name, amount, categoryIds[], period (monthly|wee
 **9.0 Masuk (login)**
 - Layar masuk: email, password, tombol **Masuk**, dan link **Lupa password** (kirim email reset dari Firebase).
 - Pesan error yang jelas dan diterjemahkan (password salah, tidak ada internet, terlalu banyak percobaan).
-- **Tidak ada layar daftar.** Akun dibuat sekali oleh pemilik di Firebase Console, lalu **pendaftaran akun baru dimatikan** di Authentication → Settings → User actions *(keputusan Claude)*. API key Firebase ikut terbawa di APK/web, jadi tanpa ini orang lain bisa membuat akun lewat REST API dan memakai kuota gratis (walau tetap tidak bisa membaca data pemilik).
+- **Daftar akun** memakai email dan password melalui Firebase Auth. Akun baru langsung masuk dan mendapatkan kategori awal. Firestore membatasi data berdasarkan UID akun.
 - Sesi login tersimpan; pemilik cukup login sekali per perangkat. Tombol **Keluar** ada di Lainnya.
 - Semua halaman lain hanya bisa dibuka setelah login.
 
@@ -150,7 +150,7 @@ Laptop:  [+ Tambah transaksi] / Ringkasan / Transaksi / Anggaran / Lainnya   (si
 
 **9.3 Tambah/Edit transaksi** (tombol +)
 - Tab tipe: Pengeluaran (default) / Pemasukan / Transfer.
-- Input nominal besar dengan format ribuan (`Rp 25.000`), keyboard angka.
+- Input nominal besar dengan format ribuan koma (`Rp 25,000`), keyboard angka.
 - Pilih kategori (grid ikon), dompet, tanggal (default hari ini), catatan opsional.
 - Dompet & kategori terakhir yang dipakai diingat.
 
@@ -176,7 +176,7 @@ Laptop:  [+ Tambah transaksi] / Ringkasan / Transaksi / Anggaran / Lainnya   (si
 - Semua teks UI lewat `react-i18next` (`src/locales/id.json`, `src/locales/en.json`).
 - Default: Bahasa Indonesia.
 - **Bahasa & tema disimpan di `users/{uid}`** supaya sama di semua perangkat, dan **disalin ke `localStorage`** supaya layar masuk sudah tampil dengan bahasa/tema yang benar sebelum login *(keputusan Claude)*.
-- Format angka **selalu Rupiah** (`Rp 1.250.000`) di kedua bahasa. Format tanggal mengikuti bahasa aktif.
+- Input Rupiah memakai koma (`Rp 1,250,000`), dan nominal tersimpan ditampilkan dengan format Rupiah Indonesia (`Rp 1.250.000`) di kedua bahasa. Format tanggal mengikuti bahasa aktif.
 - Nama kategori default mengikuti bahasa aktif (lewat `nameKey`). Kategori buatan atau yang di-rename pengguna tidak diterjemahkan.
 
 ## 11. Kebutuhan non-fungsional

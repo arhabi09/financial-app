@@ -1,5 +1,5 @@
 import { ArrowLeft, Tag } from 'lucide-react'
-import { useId, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
@@ -16,51 +16,12 @@ import type { LedgerChange, RejectedLedgerChange } from '@/data/store'
 import type { Transaction, TransactionType } from '@/data/types'
 import { formatDate, localToday } from '@/lib/date'
 import { entryIcons } from '@/lib/entryIcons'
-import { formatRupiah } from '@/lib/money'
+import { RupiahInput } from '@/components/ui/rupiah-input'
+import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { checkBalances, removeTransaction, transactionChange } from './ledger'
 import { transactionSelectClass, transactionTypes } from './transactionFields'
 import { TransactionLoadState } from './TransactionLoadState'
 import { useTransactionData, type TransactionData } from './useTransactionData'
-
-const digits = new Intl.NumberFormat('id-ID')
-
-function readAmount(input: string): number {
-  const value = input.trim().replace(/^Rp\s*/i, '')
-  if (!value) return 0
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,0+)?$/.test(value)) return NaN
-  return Number(value.split(',')[0].replaceAll('.', ''))
-}
-
-function RupiahInput({ label, value, onChange, large }: {
-  label: string
-  value: string
-  onChange(value: string): void
-  large?: boolean
-}) {
-  const id = useId()
-  function update(value: string) {
-    // When deleting a digit, a separator may be temporarily left at the end.
-    const numeric = /^\d[\d.]*$/.test(value) ? Number(value.replaceAll('.', '')) : readAmount(value)
-    onChange(value.trim() && Number.isSafeInteger(numeric) ? digits.format(numeric) : value)
-  }
-  function paste(event: ClipboardEvent<HTMLInputElement>) {
-    event.preventDefault()
-    const { selectionStart, selectionEnd } = event.currentTarget
-    const text = event.clipboardData.getData('text').trim()
-    const next = value.slice(0, selectionStart ?? 0) + text + value.slice(selectionEnd ?? value.length)
-    const numeric = readAmount(next)
-    onChange(next && Number.isSafeInteger(numeric) ? digits.format(numeric) : next)
-  }
-  return <div className="space-y-2">
-    <Label htmlFor={id}>{label}</Label>
-    <div className="flex items-center gap-2">
-      <span className="text-muted-foreground" aria-hidden="true">Rp</span>
-      <Input id={id} inputMode="numeric" autoComplete="off" placeholder="0"
-        value={value} onChange={event => update(event.target.value)} onPaste={paste}
-        className={large ? 'h-14 text-2xl tabular-nums md:text-2xl' : 'h-11 tabular-nums'} />
-    </div>
-  </div>
-}
 
 type Recent = { walletId?: string; categoryId?: string }
 function recentKey(uid: string, type: TransactionType) {
@@ -96,7 +57,7 @@ function TransactionEditor({ data, item, recovery }: {
   const proposed = recovery?.change.put.find(entry => !entry.linkedTransferId)
   const initial = proposed ?? item
   const [type, setType] = useState<TransactionType>(initial?.type ?? 'expense')
-  const [amount, setAmount] = useState(initial ? digits.format(initial.amount) : '')
+  const [amount, setAmount] = useState(initial ? formatRupiahInput(initial.amount) : '')
   const [walletId, setWalletId] = useState(initial?.walletId ?? readRecent(uid, type).walletId ?? '')
   const [toWalletId, setToWalletId] = useState(initial?.toWalletId ?? '')
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? readRecent(uid, type).categoryId ?? '')
@@ -106,7 +67,7 @@ function TransactionEditor({ data, item, recovery }: {
   const initialFee = proposed
     ? recovery?.change.put.find(entry => entry.linkedTransferId === proposed.id)
     : linkedFee
-  const [fee, setFee] = useState(initialFee ? digits.format(initialFee.amount) : '')
+  const [fee, setFee] = useState(initialFee ? formatRupiahInput(initialFee.amount) : '')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const busy = useRef(false)
@@ -161,8 +122,8 @@ function TransactionEditor({ data, item, recovery }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const numeric = readAmount(amount)
-    const feeAmount = type === 'transfer' ? readAmount(fee) : 0
+    const numeric = readWholeRupiah(amount)
+    const feeAmount = type === 'transfer' ? readWholeRupiah(fee) : 0
     if (!Number.isSafeInteger(numeric) || numeric <= 0) return setError(t('transactions.invalidAmount'))
     if (!Number.isSafeInteger(feeAmount) || feeAmount < 0) return setError(t('transactions.invalidFee'))
     if (!selectedWallet) return setError(t('transactions.chooseWallet'))

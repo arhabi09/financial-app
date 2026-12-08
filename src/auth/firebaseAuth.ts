@@ -1,5 +1,6 @@
 import { FirebaseError } from 'firebase/app'
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -16,6 +17,11 @@ const CODE_MAP: Record<string, AuthErrorCode> = {
   'auth/invalid-email': 'invalid-credentials',
   'auth/user-disabled': 'invalid-credentials',
   'auth/network-request-failed': 'network',
+  'auth/email-already-in-use': 'email-in-use',
+  'auth/weak-password': 'weak-password',
+  'auth/password-does-not-meet-requirements': 'weak-password',
+  'auth/operation-not-allowed': 'registration-disabled',
+  'auth/admin-restricted-operation': 'registration-disabled',
   'auth/too-many-requests': 'too-many-requests',
 }
 
@@ -38,6 +44,7 @@ export function createFirebaseAuth(auth: Auth): AuthService {
     subscribe(onChange) {
       return onAuthStateChanged(auth, (u) => onChange(u ? { uid: u.uid, email: u.email ?? '' } : null))
     },
+    register: (email, password) => mapErrors(() => createUserWithEmailAndPassword(auth, email, password)),
     signIn: (email, password) => mapErrors(() => signInWithEmailAndPassword(auth, email, password)),
     signOut: () => mapErrors(() => signOut(auth)),
     sendPasswordReset: (email) => mapErrors(() => sendPasswordResetEmail(auth, email)),

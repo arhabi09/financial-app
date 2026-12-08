@@ -82,7 +82,7 @@ Di Android Studio, sambungkan HP (aktifkan *USB debugging*) atau pakai emulator,
 
 - Data disimpan di **Firestore** di bawah `users/{uid}` (profil, `wallets`, `categories`, `transactions`, `budgets`). Struktur lengkapnya ada di PRD §8.
 - **Hanya akun yang login yang bisa membaca/menulis datanya sendiri.** Aturannya ada di [`firestore.rules`](firestore.rules) dan dites di emulator (`npm run test:emulator`) sebelum di-deploy.
-- Akun dibuat lewat Firebase Console; pendaftaran dari aplikasi dimatikan.
+- Buat akun melalui **Daftar** di layar Masuk. Setiap akun punya data sendiri.
 - **Offline:** setelah login pertama (butuh internet), aplikasi tetap bisa dipakai tanpa koneksi. Perubahan otomatis tersinkron saat online lagi. Status sinkron terlihat di **Lainnya → Akun**.
 
 ## Struktur project

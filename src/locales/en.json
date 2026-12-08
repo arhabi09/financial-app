@@ -47,9 +47,17 @@
       "network": "No internet connection. The first sign-in needs internet.",
       "tooManyRequests": "Too many attempts. Try again in a few minutes.",
       "unknown": "Something went wrong. Please try again.",
-      "emailRequired": "Enter your email first."
+      "emailRequired": "Enter your email first.",
+      "emailInUse": "This email is already registered. Sign in to continue.",
+      "weakPassword": "Use a password with at least 6 characters that meets the security requirements.",
+      "registrationDisabled": "Account registration is currently disabled.",
+      "passwordMismatch": "Passwords do not match."
     },
-    "seedFailed": "Could not set up your data. Check your internet connection, then try again."
+    "seedFailed": "Could not set up your data. Check your internet connection, then try again.",
+    "register": "Register",
+    "noAccount": "Need an account?",
+    "hasAccount": "Already have an account?",
+    "confirmPassword": "Confirm password"
   },
   "account": {
     "title": "Account",

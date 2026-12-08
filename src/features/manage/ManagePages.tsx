@@ -11,7 +11,8 @@ import type { CollectionRepo } from '@/data/store'
 import type { Category, CategoryType, Transaction, Wallet, WalletType } from '@/data/types'
 import { entryIcons as icons } from '@/lib/entryIcons'
 import { localToday } from '@/lib/date'
-import { formatRupiah } from '@/lib/money'
+import { RupiahInput } from '@/components/ui/rupiah-input'
+import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { walletBalances } from './walletBalance'
 
 const walletTypes = ['cash', 'bank', 'ewallet', 'other'] as const satisfies readonly WalletType[]
@@ -69,7 +70,7 @@ function EntryEditor({ kind, item, displayName, opening, onSave, onClose }: Edit
     type: item?.type ?? (wallets ? 'cash' : 'expense'),
     color: item?.color ?? '#2563eb',
     icon: item?.icon ?? (wallets ? 'wallet' : 'tag'),
-    opening: String(opening ?? 0),
+    opening: formatRupiahInput(opening ?? 0),
   })
   const [draft, setDraft] = useState(original)
   const [error, setError] = useState('')
@@ -81,12 +82,11 @@ function EntryEditor({ kind, item, displayName, opening, onSave, onClose }: Edit
     if (saving) return
     const name = draft.name.trim()
     if (!name) return setError(t('manage.invalidName'))
-    const input = draft.opening.trim()
-    const amount = Number(input.replaceAll('.', ''))
-    if (wallets && (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(input) || !Number.isSafeInteger(amount))) {
+    const amount = readWholeRupiah(draft.opening)
+    if (wallets && !Number.isSafeInteger(amount)) {
       return setError(t('manage.invalidBalance'))
     }
-    if (wallets && amount !== Number(original.opening) && amount < (opening ?? 0)) {
+    if (wallets && amount !== readWholeRupiah(original.opening) && amount < (opening ?? 0)) {
       return setError(t('manage.minimumBalance', { amount: formatRupiah(opening ?? 0) }))
     }
     setSaving(true)
@@ -114,10 +114,7 @@ function EntryEditor({ kind, item, displayName, opening, onSave, onClose }: Edit
             {types.map(type => <option key={type} value={type}>{t(`manage.types.${type}`)}</option>)}
           </select>
         </div>
-        {wallets && <div className="space-y-2">
-          <Label htmlFor="entry-opening">{t('manage.opening')}</Label>
-          <Input id="entry-opening" className="h-11" type="text" inputMode="numeric" value={draft.opening} onChange={event => set('opening', event.target.value)} />
-        </div>}
+        {wallets && <RupiahInput label={t('manage.opening')} value={draft.opening} onChange={value => set('opening', value)} />}
         <fieldset className="space-y-2 sm:col-span-2">
           <legend className="text-sm font-medium">{t('manage.icon')}</legend>
           <div className="flex flex-wrap gap-2">
@@ -280,7 +277,7 @@ export function WalletsPage() {
       if (type !== original.type) patch.type = type as WalletType
       if (icon !== original.icon) patch.icon = icon
       if (color !== original.color) patch.color = color
-      if (initialBalance !== Number(original.opening)) patch.initialBalance = initialBalance
+      if (initialBalance !== readWholeRupiah(original.opening)) patch.initialBalance = initialBalance
       if (Object.keys(patch).length) await store.wallets.update(wallet.id, patch)
     }}
   />

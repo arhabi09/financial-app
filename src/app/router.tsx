@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { RequireAuth } from '@/auth/AuthProvider'
+import { RegisterPage } from '@/features/auth/RegisterPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { BudgetDetailPage, BudgetsPage } from '@/features/budgets/BudgetsPage'
 import { CategoriesPage, WalletsPage } from '@/features/manage/ManagePages'
@@ -11,6 +12,7 @@ import { AppLayout } from './AppLayout'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
   {
     element: <RequireAuth />,
     children: [

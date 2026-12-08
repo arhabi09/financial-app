@@ -6,11 +6,12 @@ import { Label } from '@/components/ui/label'
 import { getCategoryName } from '@/data/categoryName'
 import { useStore } from '@/data/StoreProvider'
 import type { Budget, BudgetPeriod, Category } from '@/data/types'
+import { RupiahInput } from '@/components/ui/rupiah-input'
+import { formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { localToday } from '@/lib/date'
 
 const cycles = ['monthly', 'weekly', 'custom'] as const
 const selectClass = 'h-11 w-full rounded-lg border bg-background px-3 text-base'
-const numberFormat = new Intl.NumberFormat('id-ID')
 const days = Array.from({ length: 28 }, (_, index) => index + 1)
 const weekdays = [1, 2, 3, 4, 5, 6, 0]
 
@@ -27,7 +28,7 @@ export function BudgetEditor({ budget, categories, done }: {
   const store = useStore()
   const [original] = useState(budget)
   const [name, setName] = useState(budget?.name ?? '')
-  const [amount, setAmount] = useState(budget ? numberFormat.format(budget.amount) : '')
+  const [amount, setAmount] = useState(budget ? formatRupiahInput(budget.amount) : '')
   const [period, setPeriod] = useState<BudgetPeriod>(budget?.period ?? 'monthly')
   const [monthDay, setMonthDay] = useState(budget?.period === 'monthly' ? budget.startDay ?? 1 : 1)
   const [weekDay, setWeekDay] = useState(budget?.period === 'weekly' ? budget.startDay ?? 1 : 1)
@@ -45,11 +46,11 @@ export function BudgetEditor({ budget, categories, done }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy.current) return
-    const numeric = Number(amount.trim().replaceAll('.', ''))
+    const numeric = readWholeRupiah(amount)
     const allowedIds = new Set(expenseCategories.map(category => category.id))
     const selected = categoryIds.filter(id => allowedIds.has(id))
     if (!name.trim()) return setError(t('manage.invalidName'))
-    if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(amount.trim()) || !Number.isSafeInteger(numeric) || numeric <= 0) {
+    if (!Number.isSafeInteger(numeric) || numeric <= 0) {
       return setError(t('budget.invalidAmount'))
     }
     if (!selected.length) return setError(t('budget.selectCategories'))
@@ -97,13 +98,7 @@ export function BudgetEditor({ budget, categories, done }: {
         <Label htmlFor="budget-name">{t('manage.name')}</Label>
         <Input id="budget-name" autoFocus className="h-11" maxLength={80} value={name} onChange={event => setName(event.target.value)} />
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="budget-amount">{t('budget.amount')}</Label>
-        <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="text-muted-foreground">Rp</span>
-          <Input id="budget-amount" inputMode="numeric" className="h-11" value={amount} onChange={event => setAmount(event.target.value)} />
-        </div>
-      </div>
+      <RupiahInput label={t('budget.amount')} value={amount} onChange={setAmount} />
       <div className="space-y-2">
         <Label htmlFor="budget-period">{t('budget.period')}</Label>
         <select id="budget-period" value={period} onChange={event => setPeriod(event.target.value as BudgetPeriod)} className={selectClass}>
