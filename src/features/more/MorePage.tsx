@@ -1,4 +1,4 @@
-import { ChevronRight, Tag, Users, Wallet } from 'lucide-react'
+import { ChevronRight, FileUp, Tag, Users, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -140,6 +140,7 @@ export function MorePage() {
           ['/more/wallets', 'manage.title.wallets', Wallet],
           ['/family', 'family.title', Users],
           ['/more/categories', 'manage.title.categories', Tag],
+          ['/more/import', 'import.title', FileUp],
         ] as const).map(([to, label, Icon]) => (
           <Link key={to} to={to} className="flex min-h-14 items-center gap-3 rounded-xl border px-4 font-medium hover:bg-accent">
             <Icon size={20} aria-hidden="true" />
