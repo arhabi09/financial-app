@@ -16,6 +16,7 @@ test('creates a wallet with a nonnegative whole-Rupiah balance and can archive a
   expect(await screen.findByRole('alert')).toHaveTextContent('Saldo awal')
   await user.clear(balance)
   await user.type(balance, '50000')
+  expect(balance).toHaveValue('50,000')
   await user.click(screen.getByRole('button', { name: 'Simpan' }))
   expect(await screen.findByText('Rp 50.000')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Arsipkan Tunai' }))

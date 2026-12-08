@@ -15,7 +15,7 @@ async function setup(path: string) {
 test('records an expense then filters by its note', async () => {
   const { user } = await setup('/transactions/new')
   await user.type(await screen.findByLabelText('Nominal'), '25000')
-  expect(screen.getByLabelText('Nominal')).toHaveValue('25.000')
+  expect(screen.getByLabelText('Nominal')).toHaveValue('25,000')
   await user.selectOptions(screen.getByLabelText('Dompet asal'), 'cash')
   await user.click(screen.getByRole('button', { name: 'Makanan & Minuman' }))
   await user.type(screen.getByLabelText('Catatan'), 'Makan siang')

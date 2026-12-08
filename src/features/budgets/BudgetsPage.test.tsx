@@ -9,6 +9,7 @@ test('creates a weekly budget and opens its transaction history', async () => {
   await user.click(await screen.findByRole('button', { name: 'Tambah anggaran' }))
   await user.type(screen.getByLabelText('Nama'), 'Makan mingguan')
   await user.type(screen.getByLabelText('Nominal anggaran'), '100000')
+  expect(screen.getByLabelText('Nominal anggaran')).toHaveValue('100,000')
   await user.selectOptions(screen.getByLabelText('Periode'), 'weekly')
   await user.selectOptions(screen.getByLabelText('Mulai hari'), '1')
   await user.click(screen.getByRole('checkbox', { name: 'Makanan & Minuman' }))

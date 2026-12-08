@@ -47,9 +47,17 @@
       "network": "Tidak ada koneksi internet. Login pertama butuh internet.",
       "tooManyRequests": "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.",
       "unknown": "Terjadi kesalahan. Coba lagi.",
-      "emailRequired": "Isi email dulu."
+      "emailRequired": "Isi email dulu.",
+      "emailInUse": "Email ini sudah terdaftar. Silakan masuk.",
+      "weakPassword": "Gunakan password minimal 6 karakter yang memenuhi syarat keamanan.",
+      "registrationDisabled": "Pendaftaran akun sedang dinonaktifkan.",
+      "passwordMismatch": "Konfirmasi password tidak cocok."
     },
-    "seedFailed": "Gagal menyiapkan data. Pastikan ada koneksi internet, lalu coba lagi."
+    "seedFailed": "Gagal menyiapkan data. Pastikan ada koneksi internet, lalu coba lagi.",
+    "register": "Daftar",
+    "noAccount": "Belum punya akun?",
+    "hasAccount": "Sudah punya akun?",
+    "confirmPassword": "Konfirmasi password"
   },
   "account": {
     "title": "Akun",

@@ -10,6 +10,7 @@ type AuthStatus = 'loading' | 'signed-in' | 'signed-out'
 interface AuthContextValue {
   user: AuthUser | null
   status: AuthStatus
+  register: AuthService['register']
   signIn: AuthService['signIn']
   signOut: AuthService['signOut']
   sendPasswordReset: AuthService['sendPasswordReset']
@@ -41,6 +42,7 @@ export function AuthProvider({
   const value = useMemo<AuthContextValue>(
     () => ({
       ...state,
+      register: (email, password) => service.register(email, password),
       signIn: (email, password) => service.signIn(email, password),
       signOut: () => service.signOut(),
       sendPasswordReset: (email) => service.sendPasswordReset(email),

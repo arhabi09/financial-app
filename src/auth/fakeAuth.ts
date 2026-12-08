@@ -15,6 +15,11 @@ export function createFakeAuth(
       onChange(user)
       return () => listeners.delete(onChange)
     },
+    async register(email) {
+      if (opts.failWith) throw new AuthError(opts.failWith)
+      user = { uid: 'test-uid', email }
+      emit()
+    },
     async signIn(email) {
       if (opts.failWith) throw new AuthError(opts.failWith)
       user = { uid: 'test-uid', email }

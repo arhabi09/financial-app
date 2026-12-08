@@ -1,21 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import { FullScreenSpinner, useAuth } from '@/auth/AuthProvider'
-import { AuthError, type AuthErrorCode } from '@/auth/authService'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-
-const ERROR_KEYS: Record<AuthErrorCode, string> = {
-  'invalid-credentials': 'auth.error.invalidCredentials',
-  network: 'auth.error.network',
-  'too-many-requests': 'auth.error.tooManyRequests',
-  unknown: 'auth.error.unknown',
-}
-
-const errorKey = (e: unknown) => ERROR_KEYS[e instanceof AuthError ? e.code : 'unknown']
+import { authErrorKey } from './authErrors'
 
 export function LoginPage() {
   const { t } = useTranslation()
@@ -37,7 +28,7 @@ export function LoginPage() {
       await signIn(email.trim(), password)
       navigate('/', { replace: true })
     } catch (e) {
-      setMessage({ kind: 'error', key: errorKey(e) })
+      setMessage({ kind: 'error', key: authErrorKey(e) })
     } finally {
       setBusy(false)
     }
@@ -53,7 +44,7 @@ export function LoginPage() {
       await sendPasswordReset(email.trim())
       setMessage({ kind: 'info', key: 'auth.resetSent' })
     } catch (e) {
-      setMessage({ kind: 'error', key: errorKey(e) })
+      setMessage({ kind: 'error', key: authErrorKey(e) })
     } finally {
       setBusy(false)
     }
@@ -106,6 +97,10 @@ export function LoginPage() {
               {t('auth.forgot')}
             </Button>
           </form>
+          <p className="mt-2 text-center text-sm text-muted-foreground">
+            {t('auth.noAccount')}{' '}
+            <Link to="/register" className="inline-flex min-h-11 items-center font-medium text-primary underline">{t('auth.register')}</Link>
+          </p>
         </CardContent>
       </Card>
     </div>

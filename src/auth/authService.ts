@@ -5,7 +5,7 @@ export interface AuthUser {
   email: string
 }
 
-export type AuthErrorCode = 'invalid-credentials' | 'network' | 'too-many-requests' | 'unknown'
+export type AuthErrorCode = 'invalid-credentials' | 'network' | 'too-many-requests' | 'email-in-use' | 'weak-password' | 'registration-disabled' | 'unknown'
 
 export class AuthError extends Error {
   readonly code: AuthErrorCode
@@ -20,6 +20,7 @@ export class AuthError extends Error {
 export interface AuthService {
   /** Called immediately once the session state is known, then on every change. */
   subscribe(onChange: (user: AuthUser | null) => void): Unsubscribe
+  register(email: string, password: string): Promise<void>
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
   sendPasswordReset(email: string): Promise<void>
