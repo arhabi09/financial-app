@@ -149,7 +149,8 @@
     "types": {
       "expense": "Pengeluaran",
       "income": "Pemasukan",
-      "transfer": "Transfer"
+      "transfer": "Transfer",
+      "adjustment": "Penyesuaian saldo"
     },
     "amount": "Nominal",
     "source": "Dompet asal",
@@ -239,6 +240,26 @@
     "noCashFlow": "Belum ada pemasukan atau pengeluaran tahun ini.",
     "monthlyValues": "Lihat angka per bulan",
     "topCategories": "Kategori pengeluaran terbesar"
+  },
+  "reconcile": {
+    "title": "Rekonsiliasi saldo",
+    "action": "Rekonsiliasi",
+    "named": "Rekonsiliasi saldo {{name}}",
+    "appBalance": "Saldo di aplikasi",
+    "actualBalance": "Saldo aktual",
+    "difference": "Selisih",
+    "matches": "Saldo sudah cocok.",
+    "invalid": "Masukkan saldo dalam Rupiah bulat, minimal Rp0.",
+    "tooLarge": "Selisih melebihi batas nominal satu transaksi.",
+    "negative": "Penyesuaian ini akan membuat saldo {{wallet}} negatif pada {{date}}. Periksa transaksi pada tanggal tersebut.",
+    "pending": "Tunggu sampai perubahan transaksi selesai disinkronkan.",
+    "changed": "Saldo berubah di perangkat lain. Cek selisih terbaru sebelum menyimpan lagi.",
+    "failed": "Penyesuaian belum tersimpan. Periksa koneksi dan coba lagi.",
+    "save": "Simpan penyesuaian",
+    "saving": "Menyimpan penyesuaian…",
+    "saved": "Penyesuaian saldo tersimpan.",
+    "history": "Lihat transaksi",
+    "unavailable": "Dompet ini tidak tersedia atau sudah diarsipkan."
   },
   "import": {
     "title": "Import transaksi XLSX",

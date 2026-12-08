@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CloudOff } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CloudOff, Scale } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
@@ -78,7 +78,7 @@ function TransactionList({ data }: { data: TransactionData }) {
   const query = search.trim().toLocaleLowerCase(i18n.language)
   const filtered = data.items.filter(item =>
     (!month || item.date.slice(0, 7) === month) &&
-    (!type || item.type === type) &&
+    (!type || (item.balanceAdjustment ? type === 'adjustment' : item.type === type)) &&
     (!wallet || item.walletId === wallet || item.toWalletId === wallet) &&
     (!category || item.categoryId === category) &&
     (!query || item.note.toLocaleLowerCase(i18n.language).includes(query)),
@@ -103,7 +103,7 @@ function TransactionList({ data }: { data: TransactionData }) {
         <Label htmlFor="tx-type-filter">{t('manage.type')}</Label>
         <select id="tx-type-filter" className={transactionSelectClass} value={type} onChange={event => setType(event.target.value)}>
           <option value="">{t('transactions.all')}</option>
-          {transactionTypes.map(option => <option key={option} value={option}>{t(`transactions.types.${option}`)}</option>)}
+          {[...transactionTypes, 'adjustment'].map(option => <option key={option} value={option}>{t(`transactions.types.${option}`)}</option>)}
         </select>
       </div>
       <div className="min-w-0 space-y-2">
@@ -123,8 +123,8 @@ function TransactionList({ data }: { data: TransactionData }) {
     </div>
     {!filtered.length && <p className="rounded-xl border p-4 text-muted-foreground">{t('transactions.empty')}</p>}
     {groupByDate(filtered).map(([date, items]) => {
-      const incoming = items.reduce((sum, item) => sum + (item.type === 'income' ? BigInt(item.amount) : 0n), 0n)
-      const outgoing = items.reduce((sum, item) => sum + (item.type === 'expense' ? BigInt(item.amount) : 0n), 0n)
+      const incoming = items.reduce((sum, item) => sum + (!item.balanceAdjustment && item.type === 'income' ? BigInt(item.amount) : 0n), 0n)
+      const outgoing = items.reduce((sum, item) => sum + (!item.balanceAdjustment && item.type === 'expense' ? BigInt(item.amount) : 0n), 0n)
       return <section key={date} className="overflow-hidden rounded-xl border bg-card">
         <header className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-4 py-3">
           <h2 className="text-sm font-semibold">{formatDate(date, lang, 'long')}</h2>
@@ -135,12 +135,13 @@ function TransactionList({ data }: { data: TransactionData }) {
         </header>
         <ul className="divide-y">
           {items.map(item => {
-            const { icon: Icon, sign, color } = appearance[item.type]
+            const { icon, sign, color } = appearance[item.type]
+            const Icon = item.balanceAdjustment ? Scale : icon
             const source = wallets.get(item.walletId) ?? t('transactions.unknown')
             const target = wallets.get(item.toWalletId ?? '') ?? t('transactions.unknown')
             const label = item.linkedTransferId
               ? t('category.adminFee')
-              : (item.categoryId && categories.get(item.categoryId)) || t(`transactions.types.${item.type}`)
+              : (item.categoryId && categories.get(item.categoryId)) || t(`transactions.types.${item.balanceAdjustment ? 'adjustment' : item.type}`)
             const pending = data.pendingIds.has(item.id)
             return <li key={item.id}>
               <Link to={`/transactions/${encodeURIComponent(item.linkedTransferId ?? item.id)}/edit`}

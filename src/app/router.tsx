@@ -6,6 +6,7 @@ import { BudgetDetailPage, BudgetsPage } from '@/features/budgets/BudgetsPage'
 import { CategoriesPage, WalletsPage } from '@/features/manage/ManagePages'
 import { FamilyPage } from '@/features/family/FamilyPage'
 import { ImportTransactionsPage } from '@/features/import/ImportTransactionsPage'
+import { ReconcileWalletPage } from '@/features/manage/ReconcileWalletPage'
 import { MorePage } from '@/features/more/MorePage'
 import { SummaryPage } from '@/features/summary/SummaryPage'
 import { AddTransactionPage } from '@/features/transactions/AddTransactionPage'
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
           { path: 'family/:id', element: <FamilyPage /> },
           { path: 'more/import', element: <ImportTransactionsPage /> },
           { path: 'more/wallets', element: <WalletsPage /> },
+          { path: 'more/wallets/:id/reconcile', element: <ReconcileWalletPage /> },
           { path: 'more/categories', element: <CategoriesPage /> },
           { path: '*', element: <Navigate to="/" replace /> },
         ],

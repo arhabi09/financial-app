@@ -44,6 +44,29 @@ function writeRecent(uid: string, item: Transaction) {
   }
 }
 
+function DeleteTransactionButton({ transfer, saving, onDelete }: {
+  transfer?: boolean
+  saving: boolean
+  onDelete(): void
+}) {
+  const { t } = useTranslation()
+  return <AlertDialog>
+    <AlertDialogTrigger asChild>
+      <Button type="button" variant="outline" disabled={saving} className="h-11 text-destructive">{t('transactions.delete')}</Button>
+    </AlertDialogTrigger>
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{t('transactions.deleteTitle')}</AlertDialogTitle>
+        <AlertDialogDescription>{t(transfer ? 'transactions.deleteTransfer' : 'transactions.deleteBody')}</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+        <AlertDialogAction onClick={onDelete}>{t('transactions.confirmDelete')}</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
+}
+
 function TransactionEditor({ data, item, recovery }: {
   data: TransactionData
   item?: Transaction
@@ -139,6 +162,15 @@ function TransactionEditor({ data, item, recovery }: {
     void commit(transactionChange(record, feeAmount, data.items), record)
   }
 
+  if (item?.balanceAdjustment) return <section className="space-y-3 rounded-xl border bg-card p-4">
+    <p className="font-semibold">{data.wallets.find(wallet => wallet.id === item.walletId)?.name ?? t('transactions.unknown')}</p>
+    <p className="text-sm text-muted-foreground">{formatDate(item.date, i18n.language === 'en' ? 'en' : 'id', 'long')}</p>
+    <p className="font-semibold tabular-nums">{item.type === 'income' ? '+' : '−'}{formatRupiah(item.amount)}</p>
+    {item.note && <p className="break-words text-sm">{item.note}</p>}
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <DeleteTransactionButton saving={saving} onDelete={() => void commit(removeTransaction(item.id, data.items))} />
+  </section>
+
   return <>
     {sourceWallets.length === 0 && <p className="rounded-lg border p-4 text-sm">
       {t('transactions.noWallet')} <Link to="/more/wallets" className="font-semibold underline">{t('manage.title.wallets')}</Link>
@@ -198,21 +230,8 @@ function TransactionEditor({ data, item, recovery }: {
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={saving || !sourceWallets.length} className="h-11">{t('transactions.save')}</Button>
-        {item && <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button type="button" variant="outline" disabled={saving} className="h-11 text-destructive">{t('transactions.delete')}</Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t('transactions.deleteTitle')}</AlertDialogTitle>
-              <AlertDialogDescription>{t(item.type === 'transfer' ? 'transactions.deleteTransfer' : 'transactions.deleteBody')}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-              <AlertDialogAction onClick={() => void commit(removeTransaction(item.id, data.items))}>{t('transactions.confirmDelete')}</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>}
+        {item && <DeleteTransactionButton transfer={item.type === 'transfer'} saving={saving}
+          onDelete={() => void commit(removeTransaction(item.id, data.items))} />}
       </div>
     </form>
   </>
@@ -229,7 +248,7 @@ export function AddTransactionPage() {
     <Link to="/transactions" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
       <ArrowLeft size={16} aria-hidden="true" />{t('page.transactions')}
     </Link>
-    <h1 className="text-2xl font-semibold">{t(id ? 'transactions.edit' : 'page.addTransaction')}</h1>
+    <h1 className="text-2xl font-semibold">{t(item?.balanceAdjustment ? 'transactions.types.adjustment' : id ? 'transactions.edit' : 'page.addTransaction')}</h1>
     {!data || failed ? <TransactionLoadState failed={failed} retry={retry} /> :
       id && !item ? <p role="status" className="rounded-xl border p-4">{t('transactions.missing')}</p> :
         <TransactionEditor key={recovery?.id ?? id ?? 'new'} data={data} item={item} recovery={recovery} />}

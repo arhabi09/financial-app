@@ -44,3 +44,13 @@ test('wallet opening timestamps use Jakarta dates and legacy missing dates do no
   expect(summarize([dated, legacy, badDate], [], calendarRange('2026-12', 'month')).closingBalance).toBe(30000n)
   expect(summarize([dated, legacy, badDate], [], calendarRange('2027-01', 'month')).closingBalance).toBe(130000n)
 })
+
+test('balance adjustments affect closing balance but stay out of income, expenses and spending categories', () => {
+  const result = summarize([wallet('cash', 100)], [
+    tx('salary', '2026-02-01', 'income', 50),
+    tx('increase', '2026-02-02', 'income', 20, { balanceAdjustment: true }),
+    tx('decrease', '2026-02-03', 'expense', 5, { balanceAdjustment: true }),
+  ], calendarRange('2026-02', 'month'))
+  expect(result).toMatchObject({ income: 50n, expenses: 0n, net: 50n, closingBalance: 165n, categories: [] })
+  expect(result.months[1]).toEqual({ income: 50n, expenses: 0n })
+})

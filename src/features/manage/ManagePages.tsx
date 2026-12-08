@@ -188,6 +188,12 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
             </div>
             {amount !== undefined && <p className="font-semibold tabular-nums">{formatRupiah(amount)}</p>}
             <div className="flex flex-wrap gap-2">
+              {kind === 'wallets' && !entry.archived && ready && !failed && editing === null && (
+                <Button asChild variant="outline" className="h-11">
+                  <Link to={`/more/wallets/${encodeURIComponent(entry.id)}/reconcile`}
+                    aria-label={t('reconcile.named', { name: entryName })}>{t('reconcile.action')}</Link>
+                </Button>
+              )}
               <Button type="button" variant="outline" className="h-11" disabled={failed || !ready || editing !== null} aria-label={t('manage.editNamed', { name: entryName })} onClick={() => setEditing(entry.id)}>{t('manage.editAction')}</Button>
               <Button type="button" variant="ghost" className="h-11" disabled={failed || editing !== null} aria-label={t(entry.archived ? 'manage.restoreNamed' : 'manage.archiveNamed', { name: entryName })} onClick={() => void changeArchive(entry)}>
                 {t(entry.archived ? 'manage.restore' : 'manage.archive')}

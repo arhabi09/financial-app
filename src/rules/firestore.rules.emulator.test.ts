@@ -170,3 +170,20 @@ test('budget validates its configured cycle and category selection', async () =>
   await assertFails(setDoc(ref, { ...base, period: 'custom', startDate: '2026-12-01', endDate: '2026-13-01' }))
   await assertSucceeds(setDoc(ref, { ...base, period: 'custom', startDate: '2026-12-01', endDate: '2026-12-31' }))
 })
+
+test('allows whole-Rupiah balance adjustments without categories or transfers and prevents reclassification', async () => {
+  const { categoryId: _category, ...base } = tx
+  const adjustment = { ...base, balanceAdjustment: true }
+  await assertFails(writeTransaction({ ...adjustment, balanceAdjustment: false }))
+  await assertFails(writeTransaction({ ...adjustment, categoryId: 'default-food' }))
+  await assertFails(writeTransaction({ ...adjustment, type: 'transfer', toWalletId: 'w2' }))
+  await assertSucceeds(writeTransaction(adjustment))
+
+  const db = alice()
+  const ledger = doc(db, 'users/alice/transactions/_ledger')
+  const previous = (await getDoc(ledger)).data()!.token
+  const batch = writeBatch(db)
+  batch.set(ledger, { token: randomUUID(), previous })
+  batch.set(doc(db, 'users/alice/transactions/t1'), tx)
+  await assertFails(batch.commit())
+})

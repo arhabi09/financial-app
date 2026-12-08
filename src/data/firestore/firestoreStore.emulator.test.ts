@@ -8,10 +8,11 @@ import {
   initializeFirestore,
   memoryLocalCache,
   terminate,
+  waitForPendingWrites,
   type Firestore,
 } from 'firebase/firestore'
 import { runStoreContract } from '../contract'
-import type { Wallet } from '../types'
+import type { BalanceAdjustment, Wallet } from '../types'
 import { createFirestoreStore } from './firestoreStore'
 
 let app: FirebaseApp
@@ -125,4 +126,27 @@ test('imports a large ledger atomically and rejects a stale import without creat
     wallets: [{ ...wallet, id: 'stale-wallet' }], categories: [], transactions: [],
   })).rejects.toThrow('import-stale')
   expect(await store.wallets.get('stale-wallet')).toBeUndefined()
+})
+
+test('reconciliation saves against the viewed opening balance and only one confirmation per ledger revision', async () => {
+  const store = await freshStore()
+  await store.wallets.create(wallet)
+  await waitForPendingWrites(db)
+  const start = await readLedger(store, snapshot => snapshot.items.length === 0)
+  const adjustment: BalanceAdjustment = {
+    id: 'adjustment', type: 'income', walletId: wallet.id, balanceAdjustment: true, amount: 10000,
+    date: '2026-11-13', note: 'Counted cash', createdAt: wallet.createdAt, updatedAt: wallet.createdAt,
+  }
+  await store.wallets.update(wallet.id, { initialBalance: 5000 })
+  await waitForPendingWrites(db)
+  await expect(store.reconcileWallet(start.revision, wallet.initialBalance, adjustment)).rejects.toThrow('reconcile-stale')
+
+  const results = await Promise.allSettled([
+    store.reconcileWallet(start.revision, 5000, adjustment),
+    store.reconcileWallet(start.revision, 5000, { ...adjustment, id: 'other-device' }),
+  ])
+  expect(results.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+  const synced = await readLedger(store, snapshot => snapshot.items.length === 1)
+  expect(synced.items[0]).toMatchObject({ amount: 10000, balanceAdjustment: true })
+  expect((await store.wallets.get(wallet.id))?.initialBalance).toBe(5000)
 })

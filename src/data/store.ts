@@ -1,4 +1,4 @@
-import type { Budget, Category, Transaction, UserProfile, Wallet } from './types'
+import type { BalanceAdjustment, Budget, Category, Transaction, UserProfile, Wallet } from './types'
 
 export type Unsubscribe = () => void
 
@@ -60,6 +60,8 @@ export interface DataStore {
   transactions: LedgerRepo
   /** Commit an XLSX import atomically and wait for the server. */
   importTransactions(expectedRevision: string | null, data: LedgerImport): Promise<void>
+  /** Save a reconciliation against the ledger and opening balance shown to the user. */
+  reconcileWallet(expectedRevision: string | null, openingBalance: number, adjustment: BalanceAdjustment): Promise<void>
   budgets: CollectionRepo<Budget>
   profile: ProfileRepo
   /** Creates the default categories once per user; safe to call repeatedly and concurrently. */
