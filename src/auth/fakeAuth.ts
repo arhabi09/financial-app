@@ -25,6 +25,17 @@ export function createFakeAuth(
       user = { uid: 'test-uid', email }
       emit()
     },
+    async signInWithGoogle() {
+      if (opts.failWith) throw new AuthError(opts.failWith)
+      user = { uid: 'test-uid', email: 'google@example.com', googleLinked: true }
+      emit()
+    },
+    async linkGoogle() {
+      if (opts.failWith) throw new AuthError(opts.failWith)
+      if (!user) throw new AuthError('unknown')
+      user = { ...user, googleLinked: true }
+      emit()
+    },
     async signOut() {
       user = null
       emit()

@@ -51,13 +51,22 @@
       "emailInUse": "This email is already registered. Sign in to continue.",
       "weakPassword": "Use a password with at least 6 characters that meets the security requirements.",
       "registrationDisabled": "Account registration is currently disabled.",
-      "passwordMismatch": "Passwords do not match."
+      "passwordMismatch": "Passwords do not match.",
+      "googleCancelled": "Google account selection was cancelled.",
+      "googleUnavailable": "Google sign-in is unavailable for this device or configuration.",
+      "googlePopup": "Allow popups for this site and try again.",
+      "googleLinkRequired": "Sign in with your password first, then choose Link Google in More.",
+      "googleInUse": "This Google account is already used by another account. Choose the correct Google account.",
+      "googleNoAccount": "Add a Google account in Android Settings and try again."
     },
     "seedFailed": "Could not set up your data. Check your internet connection, then try again.",
     "register": "Register",
     "noAccount": "Need an account?",
     "hasAccount": "Already have an account?",
-    "confirmPassword": "Confirm password"
+    "confirmPassword": "Confirm password",
+    "googleSignIn": "Sign in with Google",
+    "googleLink": "Link Google",
+    "googleLinked": "Google is linked."
   },
   "account": {
     "title": "Account",

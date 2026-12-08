@@ -1,6 +1,8 @@
+import { Capacitor } from '@capacitor/core'
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import {
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   connectAuthEmulator,
   indexedDBLocalPersistence,
   initializeAuth,
@@ -38,9 +40,10 @@ export function getFirebase(): FirebaseHandles {
   const db = initializeFirestore(app, {
     localCache: persistentLocalCache({ cacheSizeBytes: CACHE_SIZE_UNLIMITED, tabManager: persistentMultipleTabManager() }),
   })
-  // initializeAuth (not getAuth) so no popup/redirect resolver is bundled — works in the Capacitor WebView.
+  // Use the popup only in browsers. Android handles Google through Credential Manager.
   const auth = initializeAuth(app, {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    popupRedirectResolver: Capacitor.isNativePlatform() ? undefined : browserPopupRedirectResolver,
   })
   if (env.VITE_USE_EMULATOR === 'true') {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })

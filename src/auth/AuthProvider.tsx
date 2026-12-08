@@ -12,6 +12,8 @@ interface AuthContextValue {
   status: AuthStatus
   register: AuthService['register']
   signIn: AuthService['signIn']
+  signInWithGoogle: AuthService['signInWithGoogle']
+  linkGoogle: AuthService['linkGoogle']
   signOut: AuthService['signOut']
   sendPasswordReset: AuthService['sendPasswordReset']
   makeStore: (uid: string) => DataStore
@@ -44,6 +46,8 @@ export function AuthProvider({
       ...state,
       register: (email, password) => service.register(email, password),
       signIn: (email, password) => service.signIn(email, password),
+      signInWithGoogle: () => service.signInWithGoogle(),
+      linkGoogle: () => service.linkGoogle(),
       signOut: () => service.signOut(),
       sendPasswordReset: (email) => service.sendPasswordReset(email),
       makeStore,
@@ -71,7 +75,8 @@ export function FullScreenSpinner() {
 /** Route guard: shows a spinner while the session loads, sends signed-out users to /login. */
 export function RequireAuth() {
   const { user, status, makeStore } = useAuth()
-  const store = useMemo(() => (user ? makeStore(user.uid) : null), [user, makeStore])
+  const uid = user?.uid
+  const store = useMemo(() => (uid ? makeStore(uid) : null), [uid, makeStore])
   if (status === 'loading') return <FullScreenSpinner />
   if (!user || !store) return <Navigate to="/login" replace />
   return (

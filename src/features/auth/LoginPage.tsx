@@ -6,11 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { authErrorKey } from './authErrors'
+import { authErrorKey, googleWasCancelled } from './authErrors'
 
 export function LoginPage() {
   const { t } = useTranslation()
-  const { status, signIn, sendPasswordReset } = useAuth()
+  const { status, signIn, signInWithGoogle, sendPasswordReset } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -29,6 +29,18 @@ export function LoginPage() {
       navigate('/', { replace: true })
     } catch (e) {
       setMessage({ kind: 'error', key: authErrorKey(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleGoogle() {
+    setBusy(true)
+    setMessage(null)
+    try {
+      await signInWithGoogle()
+    } catch (error) {
+      if (!googleWasCancelled(error)) setMessage({ kind: 'error', key: authErrorKey(error) })
     } finally {
       setBusy(false)
     }
@@ -97,6 +109,9 @@ export function LoginPage() {
               {t('auth.forgot')}
             </Button>
           </form>
+          <Button type="button" variant="outline" className="mt-2 h-11 w-full" disabled={busy} onClick={() => void handleGoogle()}>
+            {t('auth.googleSignIn')}
+          </Button>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             {t('auth.noAccount')}{' '}
             <Link to="/register" className="inline-flex min-h-11 items-center font-medium text-primary underline">{t('auth.register')}</Link>

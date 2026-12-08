@@ -51,13 +51,22 @@
       "emailInUse": "Email ini sudah terdaftar. Silakan masuk.",
       "weakPassword": "Gunakan password minimal 6 karakter yang memenuhi syarat keamanan.",
       "registrationDisabled": "Pendaftaran akun sedang dinonaktifkan.",
-      "passwordMismatch": "Konfirmasi password tidak cocok."
+      "passwordMismatch": "Konfirmasi password tidak cocok.",
+      "googleCancelled": "Pemilihan akun Google dibatalkan.",
+      "googleUnavailable": "Login Google belum tersedia di perangkat atau konfigurasi ini.",
+      "googlePopup": "Izinkan popup untuk situs ini lalu coba lagi.",
+      "googleLinkRequired": "Masuk dengan password dulu, lalu pilih Hubungkan Google di halaman Lainnya.",
+      "googleInUse": "Akun Google ini sudah dipakai oleh akun lain. Pilih akun Google yang sesuai.",
+      "googleNoAccount": "Tambahkan akun Google di pengaturan Android, lalu coba lagi."
     },
     "seedFailed": "Gagal menyiapkan data. Pastikan ada koneksi internet, lalu coba lagi.",
     "register": "Daftar",
     "noAccount": "Belum punya akun?",
     "hasAccount": "Sudah punya akun?",
-    "confirmPassword": "Konfirmasi password"
+    "confirmPassword": "Konfirmasi password",
+    "googleSignIn": "Masuk dengan Google",
+    "googleLink": "Hubungkan Google",
+    "googleLinked": "Google terhubung."
   },
   "account": {
     "title": "Akun",
