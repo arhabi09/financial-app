@@ -240,6 +240,36 @@
     "monthlyValues": "Lihat angka per bulan",
     "topCategories": "Kategori pengeluaran terbesar"
   },
+  "import": {
+    "title": "Import transaksi XLSX",
+    "description": "Pilih file rekap Famfina untuk memasukkan transaksi ke dompet pribadi. Koreksi saldo akan dicatat sebagai pemasukan atau pengeluaran dengan kategori Koreksi Saldo.",
+    "file": "File rekap Famfina (.xlsx)",
+    "reading": "Menyiapkan pratinjau…",
+    "preview": "Pratinjau import",
+    "count": "{{count}} transaksi siap diimport.",
+    "skipped": "{{count}} transaksi sudah pernah diimport dan dilewati.",
+    "newWallets": "Dompet baru dengan saldo awal Rp0 — {{names}}",
+    "newCategories": "Kategori baru — {{names}}",
+    "confirm": "Import transaksi",
+    "saving": "Menyimpan transaksi…",
+    "saved": "{{count}} transaksi berhasil diimport.",
+    "pending": "Tunggu sampai perubahan sebelumnya selesai disinkronkan.",
+    "errors": {
+      "format": "File tidak bisa dibaca. Pilih file rekap transaksi Famfina berformat XLSX.",
+      "size": "Ukuran file maksimal 2 MB.",
+      "empty": "Tidak ada transaksi di file ini.",
+      "tooMany": "Rekap ini terlalu besar untuk satu import. Ekspor ulang dengan rentang tanggal yang lebih pendek.",
+      "rowDate": "Periksa tanggal atau jam pada baris {{row}}.",
+      "rowAmount": "Periksa nominal Rupiah pada baris {{row}}.",
+      "rowType": "Jenis transaksi di baris {{row}} tidak dikenali.",
+      "rowWallet": "Periksa nama rekening di baris {{row}}. Transfer memerlukan dua rekening berbeda.",
+      "ambiguousWallet": "Ada beberapa dompet aktif bernama {{name}}. Bedakan namanya di menu Dompet sebelum melanjutkan.",
+      "ambiguousCategory": "Ada beberapa kategori aktif bernama {{name}} dengan jenis yang sama. Bedakan namanya di menu Kategori sebelum melanjutkan.",
+      "balance": "Saldo {{wallet}} akan negatif pada {{date}}. Pastikan dana awal dompet mencukupi atau gunakan rekap yang mencakup pemasukan sebelumnya.",
+      "stale": "Data berubah saat import. Periksa ulang pratinjau dan coba lagi.",
+      "save": "Import belum tersimpan. Periksa koneksi dan coba lagi."
+    }
+  },
   "family": {
     "title": "Dompet Keluarga",
     "create": "Buat grup",

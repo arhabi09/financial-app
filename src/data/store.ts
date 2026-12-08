@@ -27,6 +27,12 @@ export interface LedgerChange {
   remove: string[]
 }
 
+export interface LedgerImport {
+  wallets: Wallet[]
+  categories: Category[]
+  transactions: Transaction[]
+}
+
 export interface RejectedLedgerChange {
   id: string
   change: LedgerChange
@@ -52,6 +58,8 @@ export interface DataStore {
   wallets: CollectionRepo<Wallet>
   categories: CollectionRepo<Category>
   transactions: LedgerRepo
+  /** Commit an XLSX import atomically and wait for the server. */
+  importTransactions(expectedRevision: string | null, data: LedgerImport): Promise<void>
   budgets: CollectionRepo<Budget>
   profile: ProfileRepo
   /** Creates the default categories once per user; safe to call repeatedly and concurrently. */

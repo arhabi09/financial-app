@@ -193,6 +193,30 @@ export function createFirestoreStore(db: Firestore, uid: string): DataStore {
     wallets: createCollectionRepo(db, `${base}/wallets`, onError),
     categories: createCollectionRepo(db, `${base}/categories`, onError),
     transactions: createLedger(db, `${base}/transactions`, onError),
+    importTransactions(expectedRevision, { wallets, categories, transactions }) {
+      const revision = doc(db, base, 'transactions', LEDGER_REVISION_ID)
+      return runTransaction(db, async (tx) => {
+        const current = await tx.get(revision)
+        if ((current.data()?.token ?? null) !== expectedRevision) throw new Error('import-stale')
+
+        const newWalletIds = new Set(wallets.map(wallet => wallet.id))
+        const newCategoryIds = new Set(categories.map(category => category.id))
+        const walletIds = new Set(transactions.flatMap(item =>
+          item.toWalletId ? [item.walletId, item.toWalletId] : [item.walletId]))
+        const categoryIds = new Set(transactions.flatMap(item => item.categoryId ? [item.categoryId] : []))
+        const referenced = [
+          ...[...walletIds].filter(id => !newWalletIds.has(id)).map(id => doc(db, base, 'wallets', id)),
+          ...[...categoryIds].filter(id => !newCategoryIds.has(id)).map(id => doc(db, base, 'categories', id)),
+        ]
+        const snapshots = await Promise.all(referenced.map(ref => tx.get(ref)))
+        if (snapshots.some(snapshot => !snapshot.exists() || snapshot.data().archived)) throw new Error('import-stale')
+
+        tx.set(revision, { token: crypto.randomUUID(), previous: expectedRevision })
+        for (const { id, ...fields } of wallets) tx.set(doc(db, base, 'wallets', id), fields)
+        for (const { id, ...fields } of categories) tx.set(doc(db, base, 'categories', id), fields)
+        for (const { id, ...fields } of transactions) tx.set(doc(db, base, 'transactions', id), withoutUndefined(fields))
+      })
+    },
     budgets: createCollectionRepo(db, `${base}/budgets`, onError),
     profile: createProfileRepo(profileRef, onError),
 

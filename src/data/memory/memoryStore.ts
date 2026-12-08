@@ -1,6 +1,6 @@
 import { buildDefaultCategories } from '../defaults'
-import { DEFAULT_PROFILE, type CollectionRepo, type DataStore, type LedgerRepo, type LedgerSnapshot, type ProfileRepo, type RejectedLedgerChange } from '../store'
-import type { Transaction, UserProfile } from '../types'
+import { DEFAULT_PROFILE, type CollectionRepo, type DataStore, type LedgerChange, type LedgerRepo, type LedgerSnapshot, type ProfileRepo, type RejectedLedgerChange } from '../store'
+import type { Transaction, UserProfile, Wallet } from '../types'
 
 const clone = <T>(value: T): T => structuredClone(value)
 
@@ -48,7 +48,7 @@ function createCollection<T extends { id: string }>(): CollectionRepo<T> {
   }
 }
 
-function createLedger(onError: (error: Error) => void): LedgerRepo {
+function createLedger(onError: (error: Error) => void) {
   const items = new Map<string, Transaction>()
   const listeners = new Set<(snapshot: LedgerSnapshot) => void>()
   let revision: string | null = null
@@ -65,6 +65,13 @@ function createLedger(onError: (error: Error) => void): LedgerRepo {
     listeners.add(onChange)
     onChange(snapshot())
     return () => listeners.delete(onChange)
+  }
+
+  function apply(change: LedgerChange) {
+    for (const id of change.remove) items.delete(id)
+    for (const item of change.put) items.set(item.id, clone(item))
+    revision = crypto.randomUUID()
+    listeners.forEach(listener => listener(snapshot()))
   }
 
   return {
@@ -87,12 +94,14 @@ function createLedger(onError: (error: Error) => void): LedgerRepo {
         onError(new Error('Transaction history changed'))
         return
       }
-      for (const id of change.remove) items.delete(id)
-      for (const item of change.put) items.set(item.id, clone(item))
-      revision = crypto.randomUUID()
-      listeners.forEach((listener) => listener(snapshot()))
+      apply(change)
     },
-  }
+    applyImport(expectedRevision: string | null, records: Transaction[], createReferences: () => void) {
+      if (expectedRevision !== revision) throw new Error('import-stale')
+      createReferences()
+      apply({ put: records, remove: [] })
+    },
+  } satisfies LedgerRepo & { applyImport: (revision: string | null, records: Transaction[], createReferences: () => void) => void }
 }
 
 function createProfile(): ProfileRepo & { markSeeded(at: string): void; raw(): UserProfile } {
@@ -125,10 +134,18 @@ export function createMemoryStore(opts: { pending?: boolean } = {}): DataStore {
   const profile = createProfile()
   const errorHandlers = new Set<(error: Error) => void>()
   const categories = createCollection<import('../types').Category>()
+  const wallets = createCollection<Wallet>()
+  const transactions = createLedger(error => errorHandlers.forEach(handler => handler(error)))
   return {
-    wallets: createCollection(),
+    wallets,
     categories,
-    transactions: createLedger((error) => errorHandlers.forEach((handler) => handler(error))),
+    transactions,
+    async importTransactions(revision, data) {
+      transactions.applyImport(revision, data.transactions, () => {
+        for (const wallet of data.wallets) void wallets.create(wallet)
+        for (const category of data.categories) void categories.create(category)
+      })
+    },
     budgets: createCollection(),
     profile,
     async seedDefaults() {

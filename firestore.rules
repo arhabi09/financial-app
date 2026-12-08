@@ -123,7 +123,13 @@ service cloud.firestore {
         allow read: if isOwner(uid);
         allow delete: if id != '_ledger' && isOwner(uid)
           && advancesLedger(uid) && keepsLinkedFee(uid, id, null);
-        allow create, update: if id != '_ledger' && isOwner(uid)
+        // A new parent has no existing fee. A fee created with it validates the new parent itself.
+        allow create: if id != '_ledger' && isOwner(uid)
+          && advancesLedger(uid) && validTransaction(request.resource.data)
+          && (id.matches('^fee-.*$')
+            ? 'linkedTransferId' in request.resource.data && validFeeLink(uid, id, request.resource.data)
+            : !('linkedTransferId' in request.resource.data));
+        allow update: if id != '_ledger' && isOwner(uid)
           && advancesLedger(uid) && validTransaction(request.resource.data)
           && (id.matches('^fee-.*$')
             ? 'linkedTransferId' in request.resource.data && validFeeLink(uid, id, request.resource.data)

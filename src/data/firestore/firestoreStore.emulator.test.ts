@@ -104,3 +104,25 @@ test('offline transaction appears pending and clears after synchronization', asy
   const synced = await readLedger(store, snapshot => snapshot.items.length === 1 && !snapshot.pendingIds.size)
   expect(synced.items).toEqual([transaction])
 })
+
+test('imports a large ledger atomically and rejects a stale import without creating its wallets', async () => {
+  const store = await freshStore()
+  const start = await readLedger(store, snapshot => snapshot.items.length === 0)
+  const category = {
+    id: 'imported-cat', name: 'Gaji', type: 'income' as const, icon: 'tag',
+    color: '#2563eb', archived: false, createdAt: wallet.createdAt,
+  }
+  const records = Array.from({ length: 35 }, (_, index) => ({
+    id: `famfina-${index}`, type: 'income' as const, amount: 10000, walletId: wallet.id,
+    categoryId: category.id, note: '', date: '2023-05-25',
+    createdAt: wallet.createdAt, updatedAt: wallet.createdAt,
+  }))
+  await store.importTransactions(start.revision, { wallets: [wallet], categories: [category], transactions: records })
+  await readLedger(store, snapshot => snapshot.items.length === records.length)
+  expect(await store.wallets.get(wallet.id)).toEqual(wallet)
+  expect(await store.categories.get(category.id)).toEqual(category)
+  await expect(store.importTransactions(start.revision, {
+    wallets: [{ ...wallet, id: 'stale-wallet' }], categories: [], transactions: [],
+  })).rejects.toThrow('import-stale')
+  expect(await store.wallets.get('stale-wallet')).toBeUndefined()
+})
