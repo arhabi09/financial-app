@@ -28,8 +28,11 @@ dist-ssr
 
 # Android signing — never commit
 android/keystore.properties
+android/app/google-services.json
 *.jks
 *.keystore
+*.p12
+release.password
 
 # Firebase config & emulator — never commit
 .env.local

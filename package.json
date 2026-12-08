@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "android:release": "bash scripts/build-android-release.sh",
     "cap:sync": "npm run build && npx cap sync android",
     "test:emulator": "firebase emulators:exec --project demo-financial-app --only auth,firestore \"vitest run --config vitest.emulator.config.ts\"",
     "dev:web": "vite",

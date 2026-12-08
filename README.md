@@ -2,7 +2,7 @@
 
 Aplikasi pencatatan keuangan pribadi yang mobile first: pemasukan, pengeluaran, dompet, kategori, anggaran, dan dashboard bulanan/tahunan, dalam Bahasa Indonesia dan Inggris. Dibangun dengan React 19, datanya disimpan di **Firebase (Firestore)** dengan login email + password, dan dibungkus Capacitor supaya bisa di-install di Android. Data yang sama bisa dibuka dari HP maupun browser laptop, dan tetap bisa dipakai saat offline.
 
-> **Status:** tahap 2 dari 7 (fondasi Firebase). Login, sinkron data, pengaturan bahasa/tema, dan aturan keamanan sudah jadi. Halaman fitur (dompet, transaksi, anggaran, dashboard) masih kosong.
+> **Status:** login dan sinkronisasi Firebase, dompet, transaksi, anggaran, serta dashboard Ringkasan sudah tersedia. Petunjuk build APK ada di bagian Android.
 > Detail fitur ada di [PRD](docs/superpowers/specs/2026-11-13-famfina-clone-design.md).
 
 ## Kebutuhan
@@ -50,6 +50,15 @@ Konfigurasi project asli ada di **`.env.local`** (tidak ikut ke git). Contohnya 
 | `.env.development` (di-commit) | `npm run dev` | project demo + emulator |
 | `.env.local` (rahasia) | `npm run build`, deploy, APK | project asli |
 
+### Login Google
+
+1. Buka Firebase Console untuk project `financial-app-61bf2`. Di **Authentication → Sign-in method → Google**, aktifkan provider, pilih **Project support email**, lalu simpan.
+2. Pastikan domain versi web diizinkan di **Authentication → Settings → Authorized domains**. Emulator lokal menyiapkan halaman pemilih akun Google tiruan.
+3. Untuk APK, daftarkan Android app `com.naufal.financialapp` di **Project settings → Your apps**. Tambahkan SHA-1 dari sertifikat yang menandatangani APK rilis. Unduh ulang `google-services.json` setelah Google aktif dan sidik jari tersimpan, lalu letakkan di `android/app/google-services.json`.
+4. Build ulang APK dengan keystore yang sama. Credential Manager mengambil ID token Google, lalu Firebase JS membuka sesi aplikasi agar web dan Android menggunakan data akun yang sama.
+
+Untuk pemilik akun email/password, buka **Lainnya → Akun → Hubungkan Google** sebelum mulai memakai tombol **Masuk dengan Google**. Ini mengaitkan metode login ke akun Firebase yang sedang digunakan.
+
 ## Perintah yang tersedia
 
 | Perintah | Fungsi |
@@ -61,11 +70,23 @@ Konfigurasi project asli ada di **`.env.local`** (tidak ikut ke git). Contohnya 
 | `npm run lint` | Cek kode dengan oxlint |
 | `npm run build` | Cek tipe TypeScript dan build produksi ke `dist/` (project asli) |
 | `npm run preview` | Menjalankan hasil build `dist/` secara lokal |
+| `npm run android:release` | Build dan verifikasi APK produksi yang ditandatangani |
 | `npm run cap:sync` | Build lalu salin hasilnya ke project Android |
 
 ## Menjalankan di Android
 
-Butuh JDK dan Android SDK (lihat [Kebutuhan](#kebutuhan)).
+Siapkan JDK 21, Android SDK Platform 36, Build Tools 35.0.0, dan Platform Tools. Isi `.env.local` dengan konfigurasi Firebase produksi. Build ini bisa dipasang langsung di perangkat Android 7.0 ke atas dengan Android System WebView yang mutakhir.
+
+```bash
+nvm use
+npm run android:release
+```
+
+APK siap dipindah ke HP dari `android/app/build/outputs/apk/release/financial-app.apk`. Buka file di HP dan izinkan aplikasi pengelola file memasang aplikasi jika Android memintanya. Untuk update, pakai keystore yang sama dan naikkan `versionCode` di `android/app/build.gradle` sebelum membangun versi berikutnya.
+
+Build rilis membaca `release.p12` (alias `financial-app`) dan `release.password` dari `~/.config/financial-app/android`. Cadangkan kedua file tersebut di tempat yang aman. Jika keduanya sudah tersimpan di lokasi lain, set `FINANCIAL_APP_SIGNING_DIR` ke direktori itu. Gunakan `ANDROID_HOME` jika SDK berada di luar lokasi bawaan macOS.
+
+### Tes lewat Android Studio
 
 ```bash
 npm run cap:sync        # build (project asli) + salin ke android/
@@ -75,7 +96,7 @@ npx cap open android    # buka di Android Studio
 Di Android Studio, sambungkan HP (aktifkan *USB debugging*) atau pakai emulator, lalu tekan **Run ▶**.
 
 > ⚠️ **Penting sebelum install ke HP yang kamu pakai sehari-hari:**
-> - Selalu tandatangani APK dengan **keystore yang sama**. Kalau keystore berbeda, Android memaksa uninstall dulu, dan perubahan yang belum tersinkron ke server ikut hilang. File keystore dan `android/keystore.properties` sudah masuk `.gitignore`. Simpan dan backup di tempat aman.
+> - Selalu tandatangani APK dengan **keystore yang sama**. Kalau keystore berbeda, Android memaksa uninstall dulu, dan perubahan yang belum tersinkron ke server ikut hilang. Simpan keystore rilis dan password di luar repo.
 > - Jangan ubah `appId`, `server.androidScheme`, atau `server.hostname` di [`capacitor.config.ts`](capacitor.config.ts) setelah aplikasi ter-install. Sesi login dan cache offline terikat ke nilai-nilai itu.
 
 ## Data & keamanan

@@ -66,7 +66,7 @@ Tolok ukur sukses: pemilik bisa mencatat transaksi harian dengan cepat (< 10 det
 
 **Login**
 - *Email + password (dipilih)*: jalan di browser dan WebView Capacitor tanpa plugin native.
-- Google Sign-In: perlu plugin native dan pendaftaran SHA-1 keystore. Ditunda.
+- Google Sign-In memakai popup di web dan Android Credential Manager di APK. Firebase Auth mengelola sesi untuk kedua platform.
 
 **Lapisan data**
 - *Repository (dipilih)*: UI dan logika hanya memanggil interface (`walletRepo`, `transactionRepo`, dst.). Implementasi Firestore dipakai aplikasi, implementasi in-memory dipakai test. Test cepat, tanpa internet/Java, dan backend bisa diganti di satu tempat.
@@ -125,6 +125,7 @@ users/{uid}/budgets/{id}        name, amount, categoryIds[], period (monthly|wee
 - Layar masuk: email, password, tombol **Masuk**, dan link **Lupa password** (kirim email reset dari Firebase).
 - Pesan error yang jelas dan diterjemahkan (password salah, tidak ada internet, terlalu banyak percobaan).
 - **Daftar akun** memakai email dan password melalui Firebase Auth. Akun baru langsung masuk dan mendapatkan kategori awal. Firestore membatasi data berdasarkan UID akun.
+- **Masuk dengan Google** tersedia di web dan APK. Akun yang sudah memakai password dapat menautkan Google lewat bagian Akun.
 - Sesi login tersimpan; pemilik cukup login sekali per perangkat. Tombol **Keluar** ada di Lainnya.
 - Semua halaman lain hanya bisa dibuka setelah login.
 

@@ -4,8 +4,7 @@ const config: CapacitorConfig = {
   appId: 'com.naufal.financialapp',
   appName: 'Financial App',
   webDir: 'dist',
-  // All data lives in IndexedDB, which is bound to this origin (https://localhost).
-  // NEVER change scheme or hostname after the first install: every stored record would be orphaned.
+  // Keep the WebView origin stable to retain its Firebase session and offline cache.
   server: {
     androidScheme: 'https',
     hostname: 'localhost',

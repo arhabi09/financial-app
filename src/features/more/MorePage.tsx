@@ -19,6 +19,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useStore } from '@/data/StoreProvider'
 import type { Theme } from '@/data/types'
 import { useSettings } from '@/features/settings/useSettings'
+import { authErrorKey, googleWasCancelled } from '@/features/auth/authErrors'
 import type { Language } from '@/i18n'
 
 // Language names are shown in their own language, so they are not translated.
@@ -65,10 +66,24 @@ function OptionGroup<T extends string>({
 
 function AccountSection() {
   const { t } = useTranslation()
-  const { user, signOut } = useAuth()
+  const { user, signOut, linkGoogle } = useAuth()
   const store = useStore()
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [linking, setLinking] = useState(false)
+  const [linkError, setLinkError] = useState('')
+
+  async function connectGoogle() {
+    setLinking(true)
+    setLinkError('')
+    try {
+      await linkGoogle()
+    } catch (error) {
+      if (!googleWasCancelled(error)) setLinkError(authErrorKey(error))
+    } finally {
+      setLinking(false)
+    }
+  }
 
   useEffect(() => store.subscribePending(setPending), [store])
 
@@ -81,11 +96,17 @@ function AccountSection() {
         <p className="text-sm text-muted-foreground">{t('account.signedInAs')}</p>
         <p className="font-medium break-all">{user?.email}</p>
       </div>
+      {user?.googleLinked ? <p className="text-sm text-muted-foreground">{t('auth.googleLinked')}</p> :
+        <Button type="button" variant="outline" className="h-11 w-full" disabled={linking} onClick={() => void connectGoogle()}>
+          {t('auth.googleLink')}
+        </Button>}
+      {linkError && <p role="alert" className="text-sm text-destructive">{t(linkError)}</p>}
       <p className={pending ? 'text-sm text-amber-600 dark:text-amber-400' : 'text-sm text-muted-foreground'}>
         {t(pending ? 'account.pending' : 'account.synced')}
       </p>
       <Button
         variant="outline"
+        disabled={linking}
         className="h-11 w-full"
         onClick={() => (pending ? setConfirming(true) : void signOut())}
       >

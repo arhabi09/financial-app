@@ -13,6 +13,14 @@ export function decideBack(pathname: string, canGoBack: boolean): 'exit' | 'back
 export function registerBackButton(router: AppRouter): void {
   if (!Capacitor.isNativePlatform()) return
   void App.addListener('backButton', ({ canGoBack }) => {
+    const dialogs = document.querySelectorAll(
+      '[role="alertdialog"][data-state="open"], [role="dialog"][data-state="open"]',
+    )
+    const topDialog = dialogs[dialogs.length - 1]
+    if (topDialog) {
+      topDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      return
+    }
     if (decideBack(router.state.location.pathname, canGoBack) === 'exit') {
       void App.exitApp()
     } else {
