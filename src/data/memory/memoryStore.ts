@@ -96,12 +96,12 @@ function createLedger(onError: (error: Error) => void) {
       }
       apply(change)
     },
-    applyImport(expectedRevision: string | null, records: Transaction[], createReferences: () => void) {
-      if (expectedRevision !== revision) throw new Error('import-stale')
+    applyAppend(expectedRevision: string | null, records: Transaction[], createReferences: () => void, conflict = 'import-stale') {
+      if (expectedRevision !== revision) throw new Error(conflict)
       createReferences()
       apply({ put: records, remove: [] })
     },
-  } satisfies LedgerRepo & { applyImport: (revision: string | null, records: Transaction[], createReferences: () => void) => void }
+  } satisfies LedgerRepo & { applyAppend: (revision: string | null, records: Transaction[], createReferences: () => void, conflict?: string) => void }
 }
 
 function createProfile(): ProfileRepo & { markSeeded(at: string): void; raw(): UserProfile } {
@@ -141,10 +141,15 @@ export function createMemoryStore(opts: { pending?: boolean } = {}): DataStore {
     categories,
     transactions,
     async importTransactions(revision, data) {
-      transactions.applyImport(revision, data.transactions, () => {
+      transactions.applyAppend(revision, data.transactions, () => {
         for (const wallet of data.wallets) void wallets.create(wallet)
         for (const category of data.categories) void categories.create(category)
       })
+    },
+    async reconcileWallet(revision, openingBalance, adjustment) {
+      const wallet = await wallets.get(adjustment.walletId)
+      if (!wallet || wallet.archived || wallet.initialBalance !== openingBalance) throw new Error('reconcile-stale')
+      transactions.applyAppend(revision, [adjustment], () => {}, 'reconcile-stale')
     },
     budgets: createCollection(),
     profile,

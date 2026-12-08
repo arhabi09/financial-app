@@ -55,7 +55,7 @@ export function summarize(wallets: Wallet[], transactions: Transaction[], range:
   for (const item of transactions) {
     observeWallet(item.walletId, item.date)
     if (item.type === 'transfer' && item.toWalletId) observeWallet(item.toWalletId, item.date)
-    if (item.date < range.start || item.date > range.end || item.type === 'transfer') continue
+    if (item.date < range.start || item.date > range.end || item.type === 'transfer' || item.balanceAdjustment) continue
 
     const month = months[Number(item.date.slice(5, 7)) - 1]
     const amount = BigInt(item.amount)

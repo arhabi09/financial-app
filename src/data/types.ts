@@ -40,6 +40,8 @@ export interface Transaction {
   id: string
   type: TransactionType
   amount: Rupiah
+  /** A reconciliation entry changes wallet balance without counting as cash flow. */
+  balanceAdjustment?: true
   walletId: string
   /** Destination wallet, transfers only. */
   toWalletId?: string
@@ -51,6 +53,11 @@ export interface Transaction {
   note: string
   createdAt: IsoDateTime
   updatedAt: IsoDateTime
+}
+
+export type BalanceAdjustment = Transaction & {
+  type: CategoryType
+  balanceAdjustment: true
 }
 
 export type BudgetPeriod = 'monthly' | 'weekly' | 'custom'

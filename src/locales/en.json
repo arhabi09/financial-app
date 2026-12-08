@@ -149,7 +149,8 @@
     "types": {
       "expense": "Expense",
       "income": "Income",
-      "transfer": "Transfer"
+      "transfer": "Transfer",
+      "adjustment": "Balance adjustment"
     },
     "amount": "Amount",
     "source": "Source wallet",
@@ -240,6 +241,26 @@
     "noCashFlow": "No income or expenses this year.",
     "monthlyValues": "View monthly figures",
     "topCategories": "Top spending categories"
+  },
+  "reconcile": {
+    "title": "Reconcile balance",
+    "action": "Reconcile",
+    "named": "Reconcile balance for {{name}}",
+    "appBalance": "App balance",
+    "actualBalance": "Actual balance",
+    "difference": "Difference",
+    "matches": "The balances match.",
+    "invalid": "Enter a whole Rupiah balance of Rp0 or more.",
+    "tooLarge": "The difference exceeds the limit for one transaction.",
+    "negative": "This adjustment would leave {{wallet}} with a negative balance on {{date}}. Check the transactions for that date.",
+    "pending": "Wait for transaction changes to finish syncing.",
+    "changed": "The balance changed on another device. Review the new difference before saving again.",
+    "failed": "The adjustment could not be saved. Check your connection and try again.",
+    "save": "Save adjustment",
+    "saving": "Saving adjustment…",
+    "saved": "Balance adjustment saved.",
+    "history": "View transactions",
+    "unavailable": "This wallet is unavailable or archived."
   },
   "import": {
     "title": "Import XLSX transactions",

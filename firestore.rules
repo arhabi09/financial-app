@@ -33,15 +33,22 @@ service cloud.firestore {
       return d.type in ['income', 'expense'] && d.name is string;
     }
 
+    function validTransactionDetails(d) {
+      return 'balanceAdjustment' in d
+        ? d.balanceAdjustment == true && d.type in ['income', 'expense']
+          && !('categoryId' in d) && !('toWalletId' in d) && !('linkedTransferId' in d)
+        : (d.type == 'transfer'
+          ? d.toWalletId is string && d.toWalletId != d.walletId && !('categoryId' in d)
+          : d.type in ['income', 'expense'] && d.categoryId is string && !('toWalletId' in d));
+    }
+
     function validTransaction(d) {
       return isNonNegativeInt(d.amount) && d.amount > 0 && d.amount <= 9007199254740991
         && d.walletId is string && d.note is string
         && d.createdAt is string && d.updatedAt is string
         && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && (!('linkedTransferId' in d) || (d.type == 'expense' && d.linkedTransferId is string))
-        && (d.type == 'transfer'
-          ? d.toWalletId is string && d.toWalletId != d.walletId && !('categoryId' in d)
-          : d.type in ['income', 'expense'] && d.categoryId is string && !('toWalletId' in d));
+        && validTransactionDetails(d);
     }
 
     function validRevision(d, previous) {
@@ -130,6 +137,7 @@ service cloud.firestore {
             ? 'linkedTransferId' in request.resource.data && validFeeLink(uid, id, request.resource.data)
             : !('linkedTransferId' in request.resource.data));
         allow update: if id != '_ledger' && isOwner(uid)
+          && !('balanceAdjustment' in resource.data) && !('balanceAdjustment' in request.resource.data)
           && advancesLedger(uid) && validTransaction(request.resource.data)
           && (id.matches('^fee-.*$')
             ? 'linkedTransferId' in request.resource.data && validFeeLink(uid, id, request.resource.data)
