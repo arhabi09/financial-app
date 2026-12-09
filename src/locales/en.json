@@ -460,5 +460,100 @@
       "offline": "Shared wallets require an internet connection. Try again online.",
       "generic": "Could not process the change. Try again."
     }
+  },
+  "recurring": {
+    "title": "Recurring transactions",
+    "hint": "Salary, bills, and regular payments",
+    "description": "Record income, bills, or transfers that happen regularly.",
+    "add": "Add schedule",
+    "new": "New schedule",
+    "edit": "Edit schedule",
+    "empty": "No schedules yet. Add your salary, rent, or monthly bills so you never forget to record them.",
+    "missing": "Schedule not found.",
+    "frequency": "Repeat",
+    "interval": "Every",
+    "frequencies": {
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "yearly": "Yearly"
+    },
+    "every": {
+      "daily": "Every {{count}} days",
+      "weekly": "Every {{count}} weeks",
+      "monthly": "Every {{count}} months",
+      "yearly": "Every {{count}} years"
+    },
+    "mode": "How to record",
+    "modes": {
+      "confirm": "Confirm first",
+      "auto": "Record automatically"
+    },
+    "modeHints": {
+      "confirm": "Shows up under Due so you can check the amount first.",
+      "auto": "Recorded on the due date, best for fixed amounts."
+    },
+    "reminder": "Reminder",
+    "reminders": {
+      "none": "No reminder",
+      "0": "On the due date",
+      "1": "1 day before",
+      "3": "3 days before"
+    },
+    "start": "Start date",
+    "startHint": "Monthly schedules use the same day; the 29th–31st move to the end of shorter months.",
+    "chooseStart": "Choose a start date.",
+    "end": "Ends",
+    "ends": {
+      "never": "Never",
+      "date": "On a date",
+      "count": "After a number of times"
+    },
+    "endDate": "End date",
+    "maxCount": "Number of times",
+    "invalidEnd": "The end date can't be before the start date.",
+    "invalidCount": "The number of times must be between 1 and 1000.",
+    "notePlaceholder": "e.g. Rent",
+    "save": "Save schedule",
+    "delete": "Delete schedule",
+    "deleteTitle": "Delete this schedule?",
+    "deleteBody": "The schedule and its unconfirmed occurrences will be deleted. Recorded transactions stay.",
+    "paused": "Paused",
+    "ended": "Finished",
+    "next": "Next {{date}}",
+    "pauseNamed": "Pause {{name}}",
+    "resumeNamed": "Resume {{name}}",
+    "problem": {
+      "wallet": "Wallet archived or deleted, schedule stopped",
+      "category": "Category archived or deleted, schedule stopped"
+    },
+    "transferTo": "Transfer to {{wallet}}",
+    "dueTitle": "Due",
+    "dueOn": "Due {{date}}",
+    "overdue": "Overdue since {{date}}",
+    "needsReview": "Couldn't be recorded automatically because the balance was too low. Check it, then confirm.",
+    "confirm": "Confirm",
+    "confirmNamed": "Confirm {{name}}",
+    "skip": "Skip",
+    "skipNamed": "Skip {{name}}",
+    "snooze": "Snooze",
+    "snoozeNamed": "Snooze {{name}}",
+    "snoozeTo": "Snooze until",
+    "snoozeSave": "Save",
+    "confirming": "Confirming {{name}}. Change the amount if the bill is different.",
+    "repeat": "Repeat this transaction",
+    "makeRecurring": "Make recurring",
+    "viewSchedule": "View recurring schedule",
+    "dueBadge_one": "{{count}} transaction due",
+    "dueBadge_other": "{{count}} transactions due",
+    "settingsTitle": "Reminders",
+    "remindersOn": "Remind me of recurring transactions",
+    "reminderHour": "Reminder time",
+    "webOnlyInApp": "Reminders are only available in the Android app.",
+    "permissionDenied": "Notification permission was denied. Turn it on in Android settings.",
+    "notifyToday": "Today: {{name}}",
+    "notifySoon_one": "Tomorrow: {{name}}",
+    "notifySoon_other": "In {{count}} days: {{name}}",
+    "notifyBody": "{{amount}} · open Kantong to record it"
   }
 }

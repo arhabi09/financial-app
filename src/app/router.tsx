@@ -8,6 +8,7 @@ import { FamilyPage } from '@/features/family/FamilyPage'
 import { ImportTransactionsPage } from '@/features/import/ImportTransactionsPage'
 import { ReconcileWalletPage } from '@/features/manage/ReconcileWalletPage'
 import { MorePage } from '@/features/more/MorePage'
+import { RecurringFormPage, RecurringListPage } from '@/features/recurring/RecurringPages'
 import { SummaryDetailPage } from '@/features/summary/SummaryDetailPage'
 import { SummaryPage } from '@/features/summary/SummaryPage'
 import { AddTransactionPage } from '@/features/transactions/AddTransactionPage'
@@ -37,6 +38,9 @@ export const routes: RouteObject[] = [
           { path: 'more/wallets', element: <WalletsPage />, handle: { hideMobileNav: true } },
           { path: 'more/wallets/:id/reconcile', element: <ReconcileWalletPage />, handle: { hideMobileNav: true } },
           { path: 'more/categories', element: <CategoriesPage />, handle: { hideMobileNav: true } },
+          { path: 'more/recurring', element: <RecurringListPage />, handle: { hideMobileNav: true } },
+          { path: 'more/recurring/new', element: <RecurringFormPage />, handle: { hideMobileNav: true } },
+          { path: 'more/recurring/:id', element: <RecurringFormPage />, handle: { hideMobileNav: true } },
           { path: '*', element: <Navigate to="/" replace /> },
         ],
       },

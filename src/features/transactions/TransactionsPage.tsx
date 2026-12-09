@@ -12,6 +12,7 @@ import type { Transaction } from '@/data/types'
 import { entryIcons } from '@/lib/entryIcons'
 import { formatDate, localToday } from '@/lib/date'
 import { formatRupiah } from '@/lib/money'
+import { DueList } from '@/features/recurring/DueList'
 import { transactionTypes } from './transactionFields'
 import { TransactionLoadState } from './TransactionLoadState'
 import { useTransactionData, type TransactionData } from './useTransactionData'
@@ -137,6 +138,7 @@ function TransactionList({ data }: { data: TransactionData }) {
       <p className={`font-semibold tabular-nums ${appearance[saved.type].color}`}>{appearance[saved.type].sign}{formatRupiah(saved.amount)}</p>
     </div>}
     <RejectedChanges data={data} />
+    <DueList data={data} />
     <div className="space-y-4">
       <div className="relative">
         <Label htmlFor="tx-search" className="sr-only">{t('transactions.search')}</Label>

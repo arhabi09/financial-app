@@ -187,3 +187,36 @@ test('allows whole-Rupiah balance adjustments without categories or transfers an
   batch.set(doc(db, 'users/alice/transactions/t1'), tx)
   await assertFails(batch.commit())
 })
+
+const rule = {
+  type: 'expense', amount: 1500000, walletId: 'w1', categoryId: 'default-bills', note: 'Sewa', frequency: 'monthly',
+  interval: 1, startDate: '2026-01-31', mode: 'confirm', remindDaysBefore: 1, generatedCount: 0, paused: false,
+  createdAt: now, updatedAt: now,
+}
+
+test('recurring rules must describe a valid schedule', async () => {
+  const save = (fields: Record<string, unknown>) => setDoc(doc(alice(), 'users/alice/recurring/r1'), fields)
+  await assertSucceeds(save(rule))
+  await assertSucceeds(save({ ...rule, endDate: '2027-01-31', maxCount: 12, checkedThrough: '2026-12-09' }))
+  const { categoryId: _categoryId, ...transfer } = rule
+  await assertSucceeds(save({ ...transfer, type: 'transfer', toWalletId: 'w2' }))
+  await assertFails(save({ ...transfer, type: 'transfer', toWalletId: 'w1' }))
+  await assertFails(save({ ...rule, amount: 0 }))
+  await assertFails(save({ ...rule, frequency: 'hourly' }))
+  await assertFails(save({ ...rule, interval: 13 }))
+  await assertFails(save({ ...rule, mode: 'later' }))
+  await assertFails(save({ ...rule, remindDaysBefore: 2 }))
+  await assertFails(save({ ...rule, startDate: '2026-02-30' }))
+  await assertFails(save({ ...rule, endDate: '2025-12-31' }))
+  await assertFails(setDoc(doc(bob(), 'users/alice/recurring/r1'), rule))
+})
+
+test('recurring occurrences carry their rule in their id', async () => {
+  const due = { ruleId: 'r1', date: '2026-12-05', createdAt: now }
+  await assertSucceeds(setDoc(doc(alice(), 'users/alice/recurringDue/rec-r1-2026-12-05'), due))
+  await assertSucceeds(setDoc(doc(alice(), 'users/alice/recurringDue/rec-r1-2026-12-05'), { ...due, date: '2026-12-12', needsReview: true }))
+  await assertFails(setDoc(doc(alice(), 'users/alice/recurringDue/rec-r2-2026-12-05'), due))
+  await assertFails(setDoc(doc(alice(), 'users/alice/recurringDue/rec-r1-2026-12-05'), { ...due, extra: 1 }))
+  await assertFails(setDoc(doc(alice(), 'users/alice/recurringDue/rec-r1-2026-12-05'), { ...due, needsReview: false }))
+  await assertSucceeds(writeTransaction({ ...tx, recurringId: 'r1' }))
+})

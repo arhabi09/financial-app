@@ -449,5 +449,100 @@
       "offline": "Dompet bersama perlu koneksi internet. Coba lagi saat online.",
       "generic": "Perubahan gagal diproses. Coba lagi."
     }
+  },
+  "recurring": {
+    "title": "Transaksi berulang",
+    "hint": "Gaji, tagihan, dan cicilan rutin",
+    "description": "Catat pemasukan, tagihan, atau transfer yang terjadi rutin.",
+    "add": "Tambah jadwal",
+    "new": "Jadwal baru",
+    "edit": "Edit jadwal",
+    "empty": "Belum ada jadwal. Tambahkan gaji, sewa, atau tagihan bulanan supaya tidak lupa dicatat.",
+    "missing": "Jadwal tidak ditemukan.",
+    "frequency": "Ulangi",
+    "interval": "Setiap",
+    "frequencies": {
+      "daily": "Harian",
+      "weekly": "Mingguan",
+      "monthly": "Bulanan",
+      "yearly": "Tahunan"
+    },
+    "every": {
+      "daily": "Setiap {{count}} hari",
+      "weekly": "Setiap {{count}} minggu",
+      "monthly": "Setiap {{count}} bulan",
+      "yearly": "Setiap {{count}} tahun"
+    },
+    "mode": "Cara mencatat",
+    "modes": {
+      "confirm": "Konfirmasi dulu",
+      "auto": "Catat otomatis"
+    },
+    "modeHints": {
+      "confirm": "Muncul di daftar Jatuh tempo, kamu cek nominalnya dulu.",
+      "auto": "Langsung tercatat saat jatuh tempo, cocok untuk nominal tetap."
+    },
+    "reminder": "Pengingat",
+    "reminders": {
+      "none": "Tanpa pengingat",
+      "0": "Di hari jatuh tempo",
+      "1": "1 hari sebelumnya",
+      "3": "3 hari sebelumnya"
+    },
+    "start": "Mulai tanggal",
+    "startHint": "Bulanan jatuh di tanggal yang sama; tanggal 29–31 pindah ke akhir bulan yang lebih pendek.",
+    "chooseStart": "Pilih tanggal mulai.",
+    "end": "Berakhir",
+    "ends": {
+      "never": "Tidak pernah",
+      "date": "Pada tanggal",
+      "count": "Setelah beberapa kali"
+    },
+    "endDate": "Tanggal berakhir",
+    "maxCount": "Jumlah kali",
+    "invalidEnd": "Tanggal berakhir tidak boleh sebelum tanggal mulai.",
+    "invalidCount": "Jumlah kali harus antara 1 dan 1000.",
+    "notePlaceholder": "Mis. Sewa kos",
+    "save": "Simpan jadwal",
+    "delete": "Hapus jadwal",
+    "deleteTitle": "Hapus jadwal ini?",
+    "deleteBody": "Jadwal dan kejadian yang belum dikonfirmasi akan dihapus. Transaksi yang sudah tercatat tetap ada.",
+    "paused": "Dijeda",
+    "ended": "Sudah selesai",
+    "next": "Berikutnya {{date}}",
+    "pauseNamed": "Jeda {{name}}",
+    "resumeNamed": "Lanjutkan {{name}}",
+    "problem": {
+      "wallet": "Dompet diarsipkan atau dihapus, jadwal berhenti",
+      "category": "Kategori diarsipkan atau dihapus, jadwal berhenti"
+    },
+    "transferTo": "Transfer ke {{wallet}}",
+    "dueTitle": "Jatuh tempo",
+    "dueOn": "Jatuh tempo {{date}}",
+    "overdue": "Terlewat sejak {{date}}",
+    "needsReview": "Gagal dicatat otomatis karena saldo tidak cukup. Periksa lalu konfirmasi.",
+    "confirm": "Konfirmasi",
+    "confirmNamed": "Konfirmasi {{name}}",
+    "skip": "Lewati",
+    "skipNamed": "Lewati {{name}}",
+    "snooze": "Tunda",
+    "snoozeNamed": "Tunda {{name}}",
+    "snoozeTo": "Tunda sampai",
+    "snoozeSave": "Simpan",
+    "confirming": "Mengonfirmasi jadwal {{name}}. Ubah nominal kalau tagihannya berbeda.",
+    "repeat": "Ulangi transaksi ini",
+    "makeRecurring": "Jadikan berulang",
+    "viewSchedule": "Lihat jadwal berulang",
+    "dueBadge_one": "{{count}} transaksi jatuh tempo",
+    "dueBadge_other": "{{count}} transaksi jatuh tempo",
+    "settingsTitle": "Pengingat",
+    "remindersOn": "Ingatkan transaksi berulang",
+    "reminderHour": "Jam pengingat",
+    "webOnlyInApp": "Pengingat hanya tersedia di aplikasi Android.",
+    "permissionDenied": "Izin notifikasi ditolak. Aktifkan di pengaturan Android.",
+    "notifyToday": "Hari ini: {{name}}",
+    "notifySoon_one": "Besok: {{name}}",
+    "notifySoon_other": "{{count}} hari lagi: {{name}}",
+    "notifyBody": "{{amount}} · buka Kantong untuk mencatat"
   }
 }
