@@ -202,8 +202,10 @@ function TransactionEditor({ data, item, recovery }: {
     {sourceWallets.length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm">
       {t('transactions.noWallet')} <Link to="/more/wallets" className="font-semibold underline">{t('manage.title.wallets')}</Link>
     </p>}
-    {!item && !recovery && <ReceiptCapture categories={data.categories} onApply={(draft, receiptType) => {
+    {!item && !recovery && <ReceiptCapture categories={data.categories} wallets={data.wallets} transactions={data.items}
+      onApply={(draft, receiptType) => {
       setType(receiptType)
+      if (draft.walletId) setWalletId(draft.walletId)
       setFee(receiptType === 'transfer' && draft.fee !== undefined ? formatRupiahInput(draft.fee) : '')
       setCategoryId(draft.categoryId ?? '')
       if (draft.amount !== undefined) setAmount(formatRupiahInput(draft.amount))

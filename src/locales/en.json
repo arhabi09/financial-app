@@ -177,10 +177,13 @@
     "fileFormat": "Choose a JPG, PNG, or WebP photo.",
     "merchant": "Merchant",
     "suggestedCategory": "Suggested category",
+    "suggestedWallet": "Wallet",
     "chooseType": "Transaction type for this transfer",
     "chooseTypeOption": "Choose a transaction type",
     "unconfirmed": "This payment failed or is still pending. Check its status before recording it.",
     "manualAmount": "Enter receipt amount",
+    "pickAmount": "The receipt amount is unclear. Pick the one that matches:",
+    "pickAmountOption": "Use {{amount}}",
     "notDetected": "Enter manually",
     "apply": "Fill from receipt",
     "applied": "Draft filled from the photo. Check the details before saving."

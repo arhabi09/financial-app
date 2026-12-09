@@ -10,7 +10,7 @@ test('chooses the final Indonesian total instead of subtotal, tender or change',
     'Tunai 100.000', 'Kembalian 64.800',
   ].join('\n')
   expect(readReceiptDraft(receipt, categories)).toEqual({
-    amount: 35200, date: '2026-12-09', merchant: 'KOPI KENANGAN', categoryId: 'default-food',
+    amount: 35200, date: '2026-12-09', merchant: 'Kopi Kenangan', categoryId: 'default-food', payment: 'cash',
   })
 })
 
@@ -24,8 +24,13 @@ test('recognizes a merchant-specific custom category and excludes archived and i
   expect(readReceiptDraft(receipt, [{ ...custom, type: 'income' }]).categoryId).toBeUndefined()
 })
 
+test('derives the amount paid from cash tendered minus change when no total was read', () => {
+  expect(readReceiptDraft('SUBTOTAL 25.000\nTUNAI 100.000\nKEMBALI 75.000', categories)).toMatchObject({
+    amount: 25000, payment: 'cash',
+  })
+})
+
 test.each([
-  'SUBTOTAL 25.000\nTUNAI 100.000\nKEMBALI 75.000',
   'TOTAL ITEM 3\nTOTAL DISKON 5.000',
   'TOTAL 50.000\nTOTAL 75.000',
   'TOTAL Rp12.50',
@@ -53,7 +58,7 @@ test('reads the labelled total on the same visual row even with punctuation from
     'Sub Total 50,000', 'TOTAL. = 50,000', 'PB1 4,545', 'TUNAI 50,000',
     'TERIHA KASIH TETANGGA TUKU!',
   ].join('\n'), categories)).toEqual({
-    amount: 50000, date: '2024-03-06', merchant: 'Toko Kopi Tuku', categoryId: 'default-food',
+    amount: 50000, date: '2024-03-06', merchant: 'Toko Kopi Tuku', categoryId: 'default-food', payment: 'cash',
   })
 })
 

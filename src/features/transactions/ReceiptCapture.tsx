@@ -5,18 +5,21 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { RupiahInput } from '@/components/ui/rupiah-input'
 import { getCategoryName } from '@/data/categoryName'
-import type { Category, TransactionType } from '@/data/types'
+import type { Category, Transaction, TransactionType, Wallet } from '@/data/types'
 import { formatDate } from '@/lib/date'
-import { formatRupiah, readWholeRupiah } from '@/lib/money'
+import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { readReceiptDraft, type ReceiptDraft } from './receiptDraft'
+import { suggestFromHistory, walletForPayment } from './receiptHistory'
 
 type Source = 'camera' | 'gallery'
 type ScanResult = { text: string } | { cancelled: true }
 const scanner = registerPlugin<{ scan(options: { source: Source }): Promise<ScanResult> }>('ReceiptScanner')
 
-export function ReceiptCapture({ categories, onApply }: {
+export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
   categories: Category[]
-  onApply(draft: ReceiptDraft, type: TransactionType): void
+  wallets: Wallet[]
+  transactions: Transaction[]
+  onApply(draft: ReceiptDraft & { walletId?: string }, type: TransactionType): void
 }) {
   const { t, i18n } = useTranslation()
   const camera = useRef<HTMLInputElement>(null)
@@ -83,7 +86,14 @@ export function ReceiptCapture({ categories, onApply }: {
     void scan(async () => (await import('./receiptOcr')).recognizeReceipt(file))
   }
 
-  const category = categories.find(entry => entry.id === draft?.categoryId && !entry.archived && entry.type === 'expense')
+  // What the user picked for this merchant before outranks a guess from the receipt text.
+  const history = draft && !draft.needsTransactionType
+    ? suggestFromHistory(draft.merchant, { transactions, categories, wallets }) : {}
+  const suggestedCategory = history.categoryId ?? draft?.categoryId
+  const category = categories.find(entry => entry.id === suggestedCategory && !entry.archived && entry.type === 'expense')
+  const suggestedWallet = draft && !draft.needsTransactionType
+    ? walletForPayment(draft.payment, wallets) ?? history.walletId : undefined
+  const wallet = wallets.find(entry => entry.id === suggestedWallet && !entry.archived)
   const amount = readWholeRupiah(manualAmount)
   const invalidAmount = Boolean(manualAmount.trim()) && (!Number.isSafeInteger(amount) || amount <= 0)
   const language = i18n.language === 'en' ? 'en' : 'id'
@@ -127,7 +137,19 @@ export function ReceiptCapture({ categories, onApply }: {
           <dt className="text-muted-foreground">{t('receipt.suggestedCategory')}</dt>
           <dd className="wrap-anywhere text-primary-ink">{category ? getCategoryName(category, t) : t('receipt.notDetected')}</dd>
         </div>}
+        {wallet && <div className="flex flex-wrap justify-between gap-x-3">
+          <dt className="text-muted-foreground">{t('receipt.suggestedWallet')}</dt><dd className="wrap-anywhere">{wallet.name}</dd>
+        </div>}
       </dl>
+      {draft.amount === undefined && Boolean(draft.amountCandidates?.length) && <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">{t('receipt.pickAmount')}</legend>
+        <div className="flex flex-wrap gap-2">
+          {draft.amountCandidates?.map(value => <Button key={value} type="button"
+            variant={amount === value ? 'default' : 'outline'} className="h-11 tabular-nums" aria-pressed={amount === value}
+            aria-label={t('receipt.pickAmountOption', { amount: formatRupiah(value) })}
+            onClick={() => setManualAmount(formatRupiahInput(value))}>{formatRupiah(value)}</Button>)}
+        </div>
+      </fieldset>}
       {draft.amount === undefined && <RupiahInput label={t('receipt.manualAmount')} value={manualAmount} onChange={setManualAmount} />}
       {draft.amount === undefined && invalidAmount && <p role="alert" className="text-sm text-destructive">{t('transactions.invalidAmount')}</p>}
       {draft.needsTransactionType && <label className="block space-y-1 text-sm font-semibold">
@@ -144,7 +166,7 @@ export function ReceiptCapture({ categories, onApply }: {
         const type = draft.needsTransactionType ? transactionType : 'expense'
         if (!type) return
         onApply({
-          ...draft, categoryId: category?.id,
+          ...draft, categoryId: category?.id, walletId: wallet?.id,
           amount: draft.amount ?? (amount > 0 ? amount : undefined),
         }, type)
         setDraft(null)
