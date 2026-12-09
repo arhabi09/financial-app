@@ -165,6 +165,21 @@
     "syncFailed": "Perubahan gagal disinkronkan. Periksa data dan coba lagi.",
     "dismiss": "Tutup"
   },
+  "receipt": {
+    "title": "Scan struk",
+    "camera": "Foto struk",
+    "gallery": "Pilih dari galeri",
+    "reading": "Lagi membaca struk…",
+    "unreadable": "Struk belum terbaca. Coba foto yang lebih jelas atau isi transaksi secara manual.",
+    "cameraUnavailable": "Kamera tidak tersedia. Pilih foto dari galeri.",
+    "fileTooLarge": "Foto terlalu besar. Pilih foto dengan ukuran lebih kecil.",
+    "fileFormat": "Pilih foto JPG, PNG, atau WebP.",
+    "merchant": "Nama toko",
+    "suggestedCategory": "Saran kategori",
+    "notDetected": "Isi manual",
+    "apply": "Isi dari struk",
+    "applied": "Draf pengeluaran diisi dari struk. Cek detailnya sebelum simpan."
+  },
   "transactions": {
     "historyDescription": "Riwayat uang masuk, keluar, dan transfer.",
     "editorDescription": "Catat uang masuk, keluar, atau pindah dompet.",

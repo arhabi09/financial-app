@@ -33,6 +33,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <provider
+            android:name=".ReceiptScannerFileProvider"
+            android:authorities="${applicationId}.receipt-scanner"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/receipt_scanner_file_paths" />
+        </provider>
     </application>
 
     <!-- Permissions -->

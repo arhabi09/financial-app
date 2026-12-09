@@ -20,6 +20,7 @@ import { entryIcons } from '@/lib/entryIcons'
 import { RupiahInput } from '@/components/ui/rupiah-input'
 import { cn } from '@/lib/utils'
 import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
+import { ReceiptCapture } from './ReceiptCapture'
 import { checkBalances, removeTransaction, transactionChange } from './ledger'
 import { transactionSelectClass, transactionTypes } from './transactionFields'
 import { TransactionLoadState } from './TransactionLoadState'
@@ -201,6 +202,15 @@ function TransactionEditor({ data, item, recovery }: {
     {sourceWallets.length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm">
       {t('transactions.noWallet')} <Link to="/more/wallets" className="font-semibold underline">{t('manage.title.wallets')}</Link>
     </p>}
+    {!item && !recovery && <ReceiptCapture categories={data.categories} onApply={draft => {
+      setType('expense')
+      setCategoryId(draft.categoryId ?? '')
+      if (draft.amount !== undefined) setAmount(formatRupiahInput(draft.amount))
+      if (draft.date) setDate(draft.date)
+      if (draft.merchant) setNote(draft.merchant)
+      setInvalidAmount(false)
+      setError('')
+    }} />}
     <form onSubmit={submit} className="flex min-w-0 flex-1 flex-col gap-4">
       <fieldset>
         <legend className="sr-only">{t('manage.type')}</legend>
