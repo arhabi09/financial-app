@@ -1,4 +1,5 @@
-import { ArrowLeft, Tag } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, ChevronDown, CircleAlert, Landmark, NotebookPen, Tag, Wallet } from 'lucide-react'
+import { Popover } from 'radix-ui'
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
@@ -17,11 +18,29 @@ import type { Transaction, TransactionType } from '@/data/types'
 import { formatDate, localToday } from '@/lib/date'
 import { entryIcons } from '@/lib/entryIcons'
 import { RupiahInput } from '@/components/ui/rupiah-input'
+import { cn } from '@/lib/utils'
 import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { checkBalances, removeTransaction, transactionChange } from './ledger'
 import { transactionSelectClass, transactionTypes } from './transactionFields'
 import { TransactionLoadState } from './TransactionLoadState'
 import { useTransactionData, type TransactionData } from './useTransactionData'
+
+const fieldIconClass = 'pointer-events-none absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-muted-foreground'
+const fieldClass = 'h-[3.125rem] rounded-xl border-border bg-card pl-10 font-medium shadow-none dark:bg-card'
+const labelClass = 'font-semibold'
+const rupiahFieldClass = '[&_[data-slot=label]]:font-semibold [&_label+div]:border [&_label+div]:px-3.5 [&_label+div]:focus-within:ring-2 [&_label+div]:focus-within:ring-ring [&_input]:border-0 [&_input]:bg-transparent! [&_input]:px-1 [&_input]:shadow-none [&_input]:focus-visible:ring-0'
+const largeAmountClass = '[&_label+div]:rounded-[1rem] [&_label+div>span]:text-xl [&_input]:h-16 [&_input]:text-[1.875rem] [&_input]:tracking-tight'
+
+function transactionTimestamp() {
+  return new Date().toISOString()
+}
+
+function ValidationMessage({ children }: { children: string }) {
+  return <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-destructive/12 px-3.5 py-3 text-sm text-destructive">
+    <CircleAlert size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+    <span>{children}</span>
+  </p>
+}
 
 type Recent = { walletId?: string; categoryId?: string }
 function recentKey(uid: string, type: TransactionType) {
@@ -92,6 +111,7 @@ function TransactionEditor({ data, item, recovery }: {
     : linkedFee
   const [fee, setFee] = useState(initialFee ? formatRupiahInput(initialFee.amount) : '')
   const [error, setError] = useState('')
+  const [invalidAmount, setInvalidAmount] = useState(false)
   const [saving, setSaving] = useState(false)
   const busy = useRef(false)
   const openingVersion = useRef(item?.updatedAt)
@@ -103,7 +123,8 @@ function TransactionEditor({ data, item, recovery }: {
     category.type === type && (!category.archived || category.id === item?.categoryId))
   const selectedWallet = sourceWallets.some(wallet => wallet.id === walletId) ? walletId : ''
   const selectedTarget = targetWallets.some(wallet => wallet.id === toWalletId) ? toWalletId : ''
-  const selectedCategory = eligibleCategories.some(category => category.id === categoryId) ? categoryId : ''
+  const selectedCategory = eligibleCategories.find(category => category.id === categoryId)
+  const CategoryIcon = entryIcons[selectedCategory?.icon as keyof typeof entryIcons] ?? Tag
 
   function selectType(value: TransactionType) {
     setType(value)
@@ -111,6 +132,7 @@ function TransactionEditor({ data, item, recovery }: {
     if (!item && recent.walletId) setWalletId(recent.walletId)
     setCategoryId(item?.type === value ? item.categoryId ?? '' : recent.categoryId ?? '')
     setError('')
+    setInvalidAmount(false)
   }
 
   async function commit(change: LedgerChange, saved?: Transaction) {
@@ -135,7 +157,7 @@ function TransactionEditor({ data, item, recovery }: {
       await store.transactions.commit(data.revision, change)
       if (saved) writeRecent(uid, saved)
       if (recovery) store.transactions.dismissRejected(recovery.id)
-      navigate('/transactions', { replace: true, state: saved ? { month: saved.date.slice(0, 7) } : undefined })
+      navigate('/transactions', { replace: true, state: saved ? { month: saved.date.slice(0, 7), savedId: saved.id } : undefined })
     } catch {
       setError(t('manage.writeFailed'))
       busy.current = false
@@ -147,89 +169,138 @@ function TransactionEditor({ data, item, recovery }: {
     event.preventDefault()
     const numeric = readWholeRupiah(amount)
     const feeAmount = type === 'transfer' ? readWholeRupiah(fee) : 0
-    if (!Number.isSafeInteger(numeric) || numeric <= 0) return setError(t('transactions.invalidAmount'))
+    if (!Number.isSafeInteger(numeric) || numeric <= 0) {
+      setInvalidAmount(true)
+      return setError(t('transactions.invalidAmount'))
+    }
+    setInvalidAmount(false)
     if (!Number.isSafeInteger(feeAmount) || feeAmount < 0) return setError(t('transactions.invalidFee'))
     if (!selectedWallet) return setError(t('transactions.chooseWallet'))
     if (type === 'transfer' && !selectedTarget) return setError(t('transactions.chooseTarget'))
     if (type !== 'transfer' && !selectedCategory) return setError(t('transactions.chooseCategory'))
-    const timestamp = new Date().toISOString()
+    const timestamp = transactionTimestamp()
     const record: Transaction = {
       id: item?.id ?? crypto.randomUUID(),
       type, amount: numeric, walletId: selectedWallet,
-      ...(type === 'transfer' ? { toWalletId: selectedTarget } : { categoryId: selectedCategory }),
+      ...(type === 'transfer' ? { toWalletId: selectedTarget } : { categoryId: selectedCategory?.id }),
       date, note: note.trim(), createdAt: item?.createdAt ?? timestamp, updatedAt: timestamp,
     }
     void commit(transactionChange(record, feeAmount, data.items), record)
   }
 
-  if (item?.balanceAdjustment) return <section className="space-y-3 rounded-xl border bg-card p-4">
+  if (item?.balanceAdjustment) return <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
     <p className="font-semibold">{data.wallets.find(wallet => wallet.id === item.walletId)?.name ?? t('transactions.unknown')}</p>
     <p className="text-sm text-muted-foreground">{formatDate(item.date, i18n.language === 'en' ? 'en' : 'id', 'long')}</p>
     <p className="font-semibold tabular-nums">{item.type === 'income' ? '+' : '−'}{formatRupiah(item.amount)}</p>
     {item.note && <p className="break-words text-sm">{item.note}</p>}
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {error && <ValidationMessage>{error}</ValidationMessage>}
     <DeleteTransactionButton saving={saving} onDelete={() => void commit(removeTransaction(item.id, data.items))} />
   </section>
 
   return <>
-    {sourceWallets.length === 0 && <p className="rounded-lg border p-4 text-sm">
+    {sourceWallets.length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm">
       {t('transactions.noWallet')} <Link to="/more/wallets" className="font-semibold underline">{t('manage.title.wallets')}</Link>
     </p>}
-    <form onSubmit={submit} className="space-y-5 rounded-xl border bg-card p-4 sm:p-6">
+    <form onSubmit={submit} className="flex min-w-0 flex-1 flex-col gap-4">
       <fieldset>
         <legend className="sr-only">{t('manage.type')}</legend>
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-[0.875rem] bg-muted p-1">
           {transactionTypes.map(option => <button key={option} type="button" aria-pressed={type === option}
-            className="min-h-11 rounded-md px-1 text-xs font-medium sm:text-sm aria-pressed:bg-background aria-pressed:shadow-sm"
+            className="min-h-11 rounded-xl px-1 text-xs font-semibold text-muted-foreground outline-none aria-pressed:bg-card aria-pressed:text-primary-ink focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
             onClick={() => selectType(option)}>{t(`transactions.types.${option}`)}</button>)}
         </div>
       </fieldset>
-      <RupiahInput label={t('transactions.amount')} value={amount} onChange={setAmount} large />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="tx-wallet">{t(type === 'income' ? 'transactions.target' : 'transactions.source')}</Label>
+
+      <div className={cn('space-y-2', rupiahFieldClass, largeAmountClass, invalidAmount
+        ? '[&_label+div]:border-destructive [&_label+div]:bg-destructive/12'
+        : '[&_label+div]:border-primary-ink/40 [&_label+div]:bg-primary-soft')}>
+        <RupiahInput label={t('transactions.amount')} value={amount} large onChange={value => {
+          setAmount(value)
+          if (invalidAmount) {
+            setInvalidAmount(false)
+            setError('')
+          }
+        }} />
+        {invalidAmount && error && <ValidationMessage>{error}</ValidationMessage>}
+      </div>
+
+      {type !== 'transfer' && <div className="space-y-1.5">
+        <Label id="tx-category-label" className={labelClass}>{t('manage.title.categories')}</Label>
+        {eligibleCategories.length ? <Popover.Root>
+          <Popover.Trigger type="button" aria-labelledby="tx-category-label tx-category-value"
+            className="flex min-h-[3.125rem] w-full items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <CategoryIcon size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span id="tx-category-value" className="min-w-0 flex-1 wrap-break-word">
+              {selectedCategory ? getCategoryName(selectedCategory, t) : t('transactions.chooseCategory')}
+            </span>
+            <ChevronDown size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content aria-labelledby="tx-category-label" align="start" sideOffset={6}
+              className="z-30 max-h-[min(18rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 shadow-md outline-none">
+              {eligibleCategories.map(category => {
+                const Icon = entryIcons[category.icon as keyof typeof entryIcons] ?? Tag
+                return <Popover.Close key={category.id} type="button" aria-pressed={selectedCategory?.id === category.id}
+                  className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
+                  onClick={() => setCategoryId(category.id)}>
+                  <Icon size={17} className="shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 wrap-break-word">{getCategoryName(category, t)}</span>
+                </Popover.Close>
+              })}
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root> : <Link to="/more/categories" className="inline-flex min-h-11 items-center text-sm underline">{t('transactions.manageCategories')}</Link>}
+      </div>}
+
+      <div className="space-y-1.5">
+        <Label htmlFor="tx-wallet" className={labelClass}>{t(type === 'income' ? 'transactions.target' : 'transactions.source')}</Label>
+        <div className="relative">
+          <Wallet className={fieldIconClass} aria-hidden="true" />
           <select id="tx-wallet" value={selectedWallet} className={transactionSelectClass}
             onChange={event => setWalletId(event.target.value)}>
             <option value="">{t('transactions.chooseWallet')}</option>
             {sourceWallets.map(wallet => <option value={wallet.id} key={wallet.id}>{wallet.name}</option>)}
           </select>
+          <ChevronDown size={14} className="pointer-events-none absolute right-3.5 top-[18px] text-muted-foreground" aria-hidden="true" />
         </div>
-        {type === 'transfer' && <div className="space-y-2">
-          <Label htmlFor="tx-target">{t('transactions.target')}</Label>
-          <select id="tx-target" value={selectedTarget} className={transactionSelectClass}
-            onChange={event => setToWalletId(event.target.value)}>
-            <option value="">{t('transactions.chooseTarget')}</option>
-            {targetWallets.map(wallet => <option value={wallet.id} key={wallet.id}>{wallet.name}</option>)}
-          </select>
-        </div>}
-        <div className="min-w-0 space-y-2">
-          <Label htmlFor="tx-date">{t('transactions.date')}</Label>
-          <Input id="tx-date" type="date" min="0001-01-01" max="9999-12-31" required value={date} className="h-11"
+      </div>
+      {type === 'transfer' && <>
+        <div className="space-y-1.5">
+          <Label htmlFor="tx-target" className={labelClass}>{t('transactions.target')}</Label>
+          <div className="relative">
+            <Landmark className={fieldIconClass} aria-hidden="true" />
+            <select id="tx-target" value={selectedTarget} className={transactionSelectClass}
+              onChange={event => setToWalletId(event.target.value)}>
+              <option value="">{t('transactions.chooseTarget')}</option>
+              {targetWallets.map(wallet => <option value={wallet.id} key={wallet.id}>{wallet.name}</option>)}
+            </select>
+            <ChevronDown size={14} className="pointer-events-none absolute right-3.5 top-[18px] text-muted-foreground" aria-hidden="true" />
+          </div>
+        </div>
+        <div className={cn(rupiahFieldClass, '[&_label+div]:rounded-xl [&_label+div]:border-border [&_label+div]:bg-card [&_input]:h-12')}>
+          <RupiahInput label={t('transactions.fee')} value={fee} onChange={setFee} />
+        </div>
+      </>}
+      <div className="min-w-0 space-y-1.5">
+        <Label htmlFor="tx-date" className={labelClass}>{t('transactions.date')}</Label>
+        <div className="relative">
+          <CalendarDays className={fieldIconClass} aria-hidden="true" />
+          <Input id="tx-date" type="date" min="0001-01-01" max="9999-12-31" required value={date} className={fieldClass}
             onChange={event => setDate(event.target.value)} />
         </div>
-        {type === 'transfer' && <RupiahInput label={t('transactions.fee')} value={fee} onChange={setFee} />}
       </div>
-      {type !== 'transfer' && <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">{t('manage.title.categories')}</legend>
-        {eligibleCategories.length ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {eligibleCategories.map(category => {
-            const Icon = entryIcons[category.icon as keyof typeof entryIcons] ?? Tag
-            return <button key={category.id} type="button" aria-pressed={selectedCategory === category.id}
-              className="flex min-h-11 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-sm aria-pressed:border-primary aria-pressed:bg-accent"
-              onClick={() => setCategoryId(category.id)}>
-              <Icon size={17} className="shrink-0" style={{ color: category.color }} aria-hidden="true" />
-              <span className="min-w-0 break-words">{getCategoryName(category, t)}</span>
-            </button>
-          })}
-        </div> : <Link to="/more/categories" className="text-sm underline">{t('transactions.manageCategories')}</Link>}
-      </fieldset>}
-      <div className="space-y-2">
-        <Label htmlFor="tx-note">{t('transactions.note')}</Label>
-        <Input id="tx-note" value={note} maxLength={500} className="h-11" onChange={event => setNote(event.target.value)} />
+      <div className="space-y-1.5">
+        <Label htmlFor="tx-note" className={labelClass}>{t('transactions.note')}</Label>
+        <div className="relative">
+          <NotebookPen className={fieldIconClass} aria-hidden="true" />
+          <Input id="tx-note" value={note} maxLength={500} className={fieldClass} onChange={event => setNote(event.target.value)} />
+        </div>
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving || !sourceWallets.length} className="h-11">{t('transactions.save')}</Button>
+      {error && !invalidAmount && <ValidationMessage>{error}</ValidationMessage>}
+      <div className="mt-auto flex flex-col gap-2 pt-3">
+        <Button type="submit" disabled={saving || !sourceWallets.length} className="h-[3.25rem] w-full rounded-[1rem] font-semibold">
+          {t(saving ? 'transactions.saving' : 'transactions.save')} <Check size={17} aria-hidden="true" />
+        </Button>
         {item && <DeleteTransactionButton transfer={item.type === 'transfer'} saving={saving}
           onDelete={() => void commit(removeTransaction(item.id, data.items))} />}
       </div>
@@ -244,11 +315,14 @@ export function AddTransactionPage() {
   const { data, failed, retry } = useTransactionData()
   const item = data?.items.find(entry => entry.id === id && !entry.linkedTransferId)
 
-  return <section className="mx-auto max-w-3xl space-y-4 p-4">
-    <Link to="/transactions" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-      <ArrowLeft size={16} aria-hidden="true" />{t('page.transactions')}
+  return <section className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-lg flex-col gap-4 px-5 pt-3 pb-5 md:min-h-0 md:px-0">
+    <Link to="/transactions" className="inline-flex min-h-11 items-center gap-2.5 self-start text-xs font-medium text-muted-foreground hover:text-foreground">
+      <ArrowLeft size={18} className="text-foreground" aria-hidden="true" />{t('page.transactions')}
     </Link>
-    <h1 className="text-2xl font-semibold">{t(item?.balanceAdjustment ? 'transactions.types.adjustment' : id ? 'transactions.edit' : 'page.addTransaction')}</h1>
+    <header className="space-y-1.5">
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t(item?.balanceAdjustment ? 'transactions.types.adjustment' : id ? 'transactions.edit' : 'page.addTransaction')}</h1>
+      {!id && <p className="text-sm text-muted-foreground">{t('transactions.editorDescription')}</p>}
+    </header>
     {!data || failed ? <TransactionLoadState failed={failed} retry={retry} /> :
       id && !item ? <p role="status" className="rounded-xl border p-4">{t('transactions.missing')}</p> :
         <TransactionEditor key={recovery?.id ?? id ?? 'new'} data={data} item={item} recovery={recovery} />}

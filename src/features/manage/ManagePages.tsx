@@ -1,4 +1,4 @@
-import { ArrowLeft, Plus, Tag } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Info, Pencil, Plus, Scale, Wallet as WalletIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -10,14 +10,16 @@ import { useStore } from '@/data/StoreProvider'
 import type { CollectionRepo } from '@/data/store'
 import type { Category, CategoryType, Transaction, Wallet, WalletType } from '@/data/types'
 import { entryIcons as icons } from '@/lib/entryIcons'
-import { localToday } from '@/lib/date'
+import { useLocalToday } from '@/lib/useLocalToday'
 import { RupiahInput } from '@/components/ui/rupiah-input'
 import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
+import { EntryGlyph } from './EntryGlyph'
 import { walletBalances } from './walletBalance'
 
 const walletTypes = ['cash', 'bank', 'ewallet', 'other'] as const satisfies readonly WalletType[]
 const categoryTypes = ['income', 'expense'] as const satisfies readonly CategoryType[]
-const selectClass = 'h-11 w-full rounded-lg border bg-background px-3 text-base'
+const selectClass = 'h-11 w-full rounded-xl border bg-background px-3 text-base'
+const actionClass = 'min-h-[3.25rem] w-full rounded-xl font-semibold'
 
 interface Entry {
   id: string
@@ -57,17 +59,18 @@ interface EditorProps {
   item?: Entry
   displayName: string
   opening?: number
+  defaultType: CategoryType
   onSave(draft: Draft, opening: number, original: Draft): Promise<void>
   onClose(): void
 }
 
-function EntryEditor({ kind, item, displayName, opening, onSave, onClose }: EditorProps) {
+function EntryEditor({ kind, item, displayName, opening, defaultType, onSave, onClose }: EditorProps) {
   const { t } = useTranslation()
   const wallets = kind === 'wallets'
   const types = wallets ? walletTypes : categoryTypes
   const [original] = useState<Draft>({
     name: displayName,
-    type: item?.type ?? (wallets ? 'cash' : 'expense'),
+    type: item?.type ?? (wallets ? 'cash' : defaultType),
     color: item?.color ?? '#2563eb',
     icon: item?.icon ?? (wallets ? 'wallet' : 'tag'),
     opening: formatRupiahInput(opening ?? 0),
@@ -101,12 +104,12 @@ function EntryEditor({ kind, item, displayName, opening, onSave, onClose }: Edit
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-xl border bg-card p-4">
+    <form onSubmit={submit} className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
       <h2 className="text-lg font-semibold">{t(`manage.${item ? 'edit' : 'add'}.${kind}`)}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="entry-name">{t('manage.name')}</Label>
-          <Input autoFocus id="entry-name" className="h-11" maxLength={80} value={draft.name} onChange={event => set('name', event.target.value)} />
+          <Input autoFocus id="entry-name" className="h-11 rounded-xl" maxLength={80} value={draft.name} onChange={event => set('name', event.target.value)} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="entry-type">{t('manage.type')}</Label>
@@ -124,7 +127,7 @@ function EntryEditor({ kind, item, displayName, opening, onSave, onClose }: Edit
               aria-label={t(`manage.icons.${id}`)}
               aria-pressed={draft.icon === id}
               onClick={() => set('icon', id)}
-              className="grid size-11 place-items-center rounded-lg border bg-background text-muted-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground"
+              className="grid size-11 place-items-center rounded-xl border bg-background text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
             ><Icon size={20} aria-hidden="true" /></button>)}
           </div>
         </fieldset>
@@ -135,8 +138,8 @@ function EntryEditor({ kind, item, displayName, opening, onSave, onClose }: Edit
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving} className="h-11">{t('manage.save')}</Button>
-        <Button type="button" variant="outline" disabled={saving} className="h-11" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={saving} className="h-11 rounded-xl">{t('manage.save')}</Button>
+        <Button type="button" variant="outline" disabled={saving} className="h-11 rounded-xl" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </form>
   )
@@ -158,6 +161,9 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
   const { items, failed, retry } = useCollection(repo)
   const [editing, setEditing] = useState<string | null>(null)
   const [writeError, setWriteError] = useState(false)
+  const [categoryType, setCategoryType] = useState<CategoryType>('expense')
+  const [selectedId, setSelectedId] = useState<string>()
+  const wallets = kind === 'wallets'
   const item = items?.find(entry => entry.id === editing)
 
   async function changeArchive(entry: T) {
@@ -169,89 +175,137 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
     }
   }
 
-  function renderList(entries: T[]) {
-    return (
-      <ul className="grid gap-3 lg:grid-cols-2">
-        {entries.map(entry => {
-          const Icon = icons[entry.icon as keyof typeof icons] ?? Tag
-          const entryName = name(entry)
-          const amount = balance?.(entry)
-          return <li key={entry.id} className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
-            <div className="flex items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted" style={{ color: entry.color }}>
-                <Icon size={20} aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="break-words font-semibold">{entryName}</p>
-                <p className="text-sm text-muted-foreground">{t(`manage.types.${entry.type}`)}</p>
-              </div>
-            </div>
-            {amount !== undefined && <p className="font-semibold tabular-nums">{formatRupiah(amount)}</p>}
-            <div className="flex flex-wrap gap-2">
-              {kind === 'wallets' && !entry.archived && ready && !failed && editing === null && (
-                <Button asChild variant="outline" className="h-11">
-                  <Link to={`/more/wallets/${encodeURIComponent(entry.id)}/reconcile`}
-                    aria-label={t('reconcile.named', { name: entryName })}>{t('reconcile.action')}</Link>
-                </Button>
-              )}
-              <Button type="button" variant="outline" className="h-11" disabled={failed || !ready || editing !== null} aria-label={t('manage.editNamed', { name: entryName })} onClick={() => setEditing(entry.id)}>{t('manage.editAction')}</Button>
-              <Button type="button" variant="ghost" className="h-11" disabled={failed || editing !== null} aria-label={t(entry.archived ? 'manage.restoreNamed' : 'manage.archiveNamed', { name: entryName })} onClick={() => void changeArchive(entry)}>
-                {t(entry.archived ? 'manage.restore' : 'manage.archive')}
-              </Button>
-            </div>
-          </li>
-        })}
-      </ul>
-    )
-  }
-
   const sorted = items?.slice().sort((a, b) => name(a).localeCompare(name(b), i18n.language))
   const active = sorted?.filter(entry => !entry.archived) ?? []
+  const visibleEntries = wallets ? active : active.filter(entry => entry.type === categoryType)
   const archived = sorted?.filter(entry => entry.archived) ?? []
-  const groups = kind === 'categories'
-    ? categoryTypes.map(type => ({ key: type, entries: active.filter(entry => entry.type === type) }))
-    : [{ key: 'active', entries: active }]
+  const selected = wallets ? active.find(entry => entry.id === selectedId) ?? active[0] : undefined
+  const disabled = failed || !ready || editing !== null
+  const reconcileAvailable = selected && !disabled
+
+  function renderList(entries: T[]) {
+    return <ul className="divide-y rounded-2xl border bg-card px-3">
+      {entries.map(entry => {
+        const entryName = name(entry)
+        const amount = balance?.(entry)
+        const archiveAction = entry.archived ? 'restore' : 'archive'
+        const ArchiveIcon = entry.archived ? ArchiveRestore : Archive
+        const summary = <>
+          <EntryGlyph {...entry} />
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-sm font-semibold">{entryName}</span>
+            {(wallets || entry.archived) && <span className="block text-xs text-muted-foreground">{t(`manage.types.${entry.type}`)}</span>}
+          </span>
+          {amount !== undefined && <span className="max-w-[48%] break-words text-right text-sm tabular-nums">{formatRupiah(amount)}</span>}
+        </>
+        return <li key={entry.id} className={wallets ? 'flex flex-wrap items-center gap-x-1 py-1' : 'flex items-center gap-1 py-1'}>
+          {wallets ? <>
+            {entry.archived ? <div className="flex min-h-12 min-w-0 flex-1 basis-44 items-center gap-2.5 py-2">{summary}</div> :
+              <label className="flex min-h-12 min-w-0 flex-1 basis-44 cursor-pointer items-center gap-2.5 rounded-xl py-2">
+                {summary}
+                <input type="radio" name="reconcile-wallet" value={entry.id} checked={selected?.id === entry.id}
+                  className="size-4 shrink-0 accent-primary" disabled={disabled} onChange={() => setSelectedId(entry.id)} />
+              </label>}
+            <div className="ml-auto flex shrink-0 items-center">
+              <Button type="button" variant="ghost" aria-label={t('manage.editNamed', { name: entryName })}
+                title={t('manage.editAction')} size="icon" disabled={disabled} className="size-11 rounded-xl text-muted-foreground"
+                onClick={() => setEditing(entry.id)}>
+                <Pencil aria-hidden="true" />
+              </Button>
+              <Button type="button" variant="ghost" aria-label={t(`manage.${archiveAction}Named`, { name: entryName })}
+                title={t(`manage.${archiveAction}`)} size="icon" disabled={failed || editing !== null}
+                className="size-11 rounded-xl text-muted-foreground" onClick={() => void changeArchive(entry)}>
+                <ArchiveIcon aria-hidden="true" />
+              </Button>
+            </div>
+          </> : <>
+            <button type="button" aria-label={t('manage.editNamed', { name: entryName })} disabled={disabled}
+              className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl py-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              onClick={() => setEditing(entry.id)}>
+              {summary}<ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+            <Button type="button" variant="ghost" size="icon" aria-label={t(`manage.${archiveAction}Named`, { name: entryName })}
+              title={t(`manage.${archiveAction}`)} disabled={failed || editing !== null} className="size-11 rounded-xl text-muted-foreground"
+              onClick={() => void changeArchive(entry)}><ArchiveIcon aria-hidden="true" /></Button>
+          </>}
+        </li>
+      })}
+    </ul>
+  }
 
   return (
-    <section className="space-y-5 p-4">
-      <Link to="/more" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft size={16} aria-hidden="true" />{t('page.more')}
-      </Link>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t(`manage.title.${kind}`)}</h1>
-        <Button type="button" className="h-11" disabled={!items || failed || !ready || editing !== null} onClick={() => setEditing('new')}>
-          <Plus aria-hidden="true" />{t(`manage.add.${kind}`)}
-        </Button>
+    <section className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-xl flex-col gap-4 px-5 py-4 md:min-h-[min(46rem,calc(100dvh-4rem))]">
+      <div><Link to="/more" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft size={18} aria-hidden="true" />{t('page.more')}
+      </Link></div>
+      <header className="space-y-1">
+        <h1 className="text-[1.875rem] leading-tight font-bold tracking-tight">{t(`manage.title.${kind}`)}</h1>
+        <p className="text-sm text-muted-foreground">{t(`manage.description.${kind}`)}</p>
       </header>
       {writeError && <p role="alert" className="text-sm text-destructive">{t('manage.writeFailed')}</p>}
       {editing !== null && (editing === 'new' || item) && <EntryEditor
         key={editing}
         kind={kind}
         item={item}
+        defaultType={categoryType}
         displayName={item ? name(item) : ''}
         opening={item ? opening?.(item) : undefined}
         onClose={() => setEditing(null)}
         onSave={(draft, amount, original) => {
           setWriteError(false)
-          return save(item, draft, amount, original)
+          return save(item, draft, amount, original).then(() => {
+            if (!wallets && !item) setCategoryType(draft.type as CategoryType)
+          })
         }}
       />}
       {(failed || retryRelated) && <div className="space-y-2">
         <p role="alert" className="text-sm text-destructive">{t('manage.readFailed')}</p>
-        <Button type="button" variant="outline" className="h-11" onClick={() => {
+        <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => {
           if (failed) retry()
           retryRelated?.()
         }}>{t('common.retry')}</Button>
       </div>}
-      {items === null || !ready ? !failed && !retryRelated && <p role="status" className="text-muted-foreground">{t('manage.loading')}</p> :
-        groups.map(group => <section key={group.key} className="space-y-3">
-          {kind === 'categories' && <h2 className="text-lg font-semibold">{t(`manage.types.${group.key}`)}</h2>}
-          {group.entries.length ? renderList(group.entries) : <p className="rounded-xl border p-4 text-muted-foreground">{t(`manage.empty.${kind}`)}</p>}
-        </section>)}
-      {archived.length > 0 && <section className="space-y-3">
-        <h2 className="text-lg font-semibold">{t('manage.archived')}</h2>
+      {items === null || !ready ? !failed && !retryRelated && <p role="status" className="text-muted-foreground">{t('manage.loading')}</p> : <>
+        {wallets && active.length > 0 && <div className="kantong-balance rounded-2xl p-5">
+          <div className="flex items-center gap-2 text-sm font-medium"><WalletIcon size={17} aria-hidden="true" />{t(archived.length ? 'manage.activeWalletTotal' : 'manage.walletTotal')}</div>
+          <p className="mt-2 break-words text-3xl tracking-tight tabular-nums sm:text-4xl">{formatRupiah(active.reduce((total, entry) => total + (balance?.(entry) ?? 0n), 0n))}</p>
+          <p className="mt-2 text-xs">{t('manage.walletCount', { count: active.length })}</p>
+        </div>}
+        {!wallets && <div role="group" aria-label={t('manage.type')} className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          {categoryTypes.map(type => <button key={type} type="button" aria-pressed={categoryType === type}
+            disabled={editing !== null} onClick={() => setCategoryType(type)}
+            className="min-h-11 rounded-lg px-2 text-sm font-semibold text-muted-foreground outline-ring focus-visible:outline-2 aria-pressed:bg-card aria-pressed:text-primary-ink">
+            {t(`manage.types.${type}`)}
+          </button>)}
+        </div>}
+        {visibleEntries.length > 0 ? <section className="space-y-2">
+          {wallets && <h2 className="text-lg font-bold tracking-tight">{t('manage.walletList')}</h2>}
+          {renderList(visibleEntries)}
+        </section> : wallets ? <div className="space-y-3 py-8 text-center">
+          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-lavender-soft text-lavender-ink">
+            <WalletIcon size={25} aria-hidden="true" />
+          </div>
+          <h2 className="text-xl font-bold tracking-tight">{t('manage.empty.wallets')}</h2>
+          <p className="text-sm text-muted-foreground">{t('manage.walletEmptyHint')}</p>
+        </div> : <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">{t('manage.empty.categories')}</p>}
+        {reconcileAvailable && <p role="status" className="flex items-center gap-2 rounded-xl bg-primary-soft p-3 text-sm text-primary-ink">
+          <Info size={18} className="shrink-0" aria-hidden="true" />{t('manage.walletSelected', { name: name(selected) })}
+        </p>}
+      </>}
+      {archived.length > 0 && <section className="space-y-2">
+        <h2 className="text-lg font-bold tracking-tight">{t('manage.archived')}</h2>
         {renderList(archived)}
       </section>}
+      {editing === null && <div className="sticky bottom-[env(safe-area-inset-bottom)] z-10 mt-auto space-y-2 bg-background pt-2 pb-3 md:static md:pb-0">
+        <Button type="button" variant={reconcileAvailable ? 'outline' : 'default'} className={actionClass}
+          disabled={!items || disabled} onClick={() => setEditing('new')}>
+          {t(`manage.add.${kind}`)}<Plus aria-hidden="true" />
+        </Button>
+        {reconcileAvailable && <Button asChild className={actionClass}>
+          <Link to={`/more/wallets/${encodeURIComponent(selected.id)}/reconcile`}
+            aria-label={t('reconcile.named', { name: name(selected) })}>{t('reconcile.action')}<Scale aria-hidden="true" /></Link>
+        </Button>}
+      </div>}
     </section>
   )
 }
@@ -263,7 +317,8 @@ function newEntry() {
 export function WalletsPage() {
   const store = useStore()
   const { items: transactions, failed, retry } = useCollection<Transaction>(store.transactions)
-  const balances = walletBalances(transactions ?? [], localToday())
+  const today = useLocalToday()
+  const balances = walletBalances(transactions ?? [], today)
 
   return <ManagePage<Wallet>
     kind="wallets"

@@ -1,5 +1,6 @@
 {
   "nav": {
+    "addShort": "Tambah",
     "summary": "Ringkasan",
     "transactions": "Transaksi",
     "add": "Tambah transaksi",
@@ -14,6 +15,15 @@
     "more": "Lainnya"
   },
   "settings": {
+    "moreSubtitle": "Atur cara kamu mencatat uang.",
+    "personalSpace": "Ruang pribadi",
+    "finance": "Keuangan",
+    "data": "Data",
+    "appearance": "Tampilan",
+    "walletHint": "Lihat dan cocokkan saldo",
+    "categoryHint": "Kelola label transaksi",
+    "familyHint": "Catat uang bersama",
+    "importHint": "Periksa transaksi dari spreadsheet",
     "language": "Bahasa",
     "theme": "Tema",
     "themeLight": "Terang",
@@ -83,6 +93,16 @@
     "cancel": "Batal"
   },
   "manage": {
+    "description": {
+      "wallets": "Lihat saldo dan pilih dompet yang ingin kamu cocokkan.",
+      "categories": "Kelompokkan transaksi agar lebih mudah dipahami."
+    },
+    "activeWalletTotal": "Total saldo dompet aktif",
+    "walletTotal": "Total saldo dompet",
+    "walletCount": "{{count}} dompet · Ruang pribadi",
+    "walletList": "Dompet kamu",
+    "walletSelected": "{{name}} dipilih untuk dicocokkan.",
+    "walletEmptyHint": "Tambahkan dompet seperti Tunai atau rekening bank sebelum mencocokkan saldo.",
     "title": {
       "wallets": "Dompet",
       "categories": "Kategori"
@@ -146,6 +166,11 @@
     "dismiss": "Tutup"
   },
   "transactions": {
+    "historyDescription": "Riwayat uang masuk, keluar, dan transfer.",
+    "editorDescription": "Catat uang masuk, keluar, atau pindah dompet.",
+    "saved": "Transaksi tersimpan",
+    "saving": "Menyimpan transaksi…",
+    "emptyTitle": "Belum ada transaksi",
     "types": {
       "expense": "Pengeluaran",
       "income": "Pemasukan",
@@ -188,6 +213,22 @@
     "reopen": "Buka perubahan"
   },
   "budget": {
+    "created": "Anggaran dibuat",
+    "subtitle": "Ketahui berapa yang masih bisa kamu pakai.",
+    "activeCount": "{{count}} anggaran aktif",
+    "emptyTitle": "Belum ada anggaran",
+    "emptyHint": "Mulai dengan satu kategori supaya lebih mudah mengatur pengeluaran.",
+    "createTitle": "Buat anggaran",
+    "editorHint": "Tentukan batas belanja untuk kategori yang kamu pilih.",
+    "chooseCategories": "Pilih kategori",
+    "automaticHint": "Pengeluaran dalam kategori yang dipilih akan dihitung otomatis.",
+    "ofLimit": "dari {{amount}}",
+    "usedAmount": "{{amount}} terpakai",
+    "status": {
+      "good": "Masih aman",
+      "warning": "Hampir habis",
+      "over": "Melebihi batas"
+    },
     "add": "Tambah anggaran",
     "edit": "Edit anggaran",
     "amount": "Nominal anggaran",
@@ -226,11 +267,30 @@
     "historySettings": "Riwayat dihitung dengan pengaturan anggaran saat ini."
   },
   "summary": {
+    "personal": "Pribadi",
+    "subtitle": "Lihat ke mana uangmu pergi.",
+    "asOf": "Per {{date}}",
+    "viewAll": "Lihat semua",
+    "detailPeriod": "Periode {{dates}} · Pribadi",
+    "balancesByWallet": "Saldo per dompet",
+    "balanceCalculation": "Perhitungan saldo",
+    "openingBalance": "Saldo awal",
+    "newWalletBalances": "Saldo awal dompet baru",
+    "otherBalanceChanges": "Pergerakan saldo lainnya",
+    "totalIncome": "Total pemasukan",
+    "totalExpenses": "Total pengeluaran",
+    "noIncome": "Belum ada pemasukan pada periode ini.",
+    "incomeSources": "Sumber pemasukan",
+    "incomeHistory": "Riwayat pemasukan",
+    "expenseHistory": "Pengeluaran terbaru",
+    "transactionCount": "{{count}} transaksi di periode ini.",
+    "viewWallets": "Lihat dompet",
+    "viewTransactions": "Lihat semua transaksi",
     "month": "Bulan",
     "year": "Tahun",
     "periodMode": "Tampilan periode",
-    "net": "Selisih",
-    "closingBalance": "Saldo akhir periode",
+    "net": "Arus kas bersih",
+    "closingBalance": "Saldo akhir",
     "spendingByCategory": "Pengeluaran per kategori",
     "activeBudgets": "Anggaran berjalan",
     "noCurrentBudget": "Belum ada anggaran yang sedang berjalan.",
@@ -242,8 +302,18 @@
     "topCategories": "Kategori pengeluaran terbesar"
   },
   "reconcile": {
-    "title": "Rekonsiliasi saldo",
-    "action": "Rekonsiliasi",
+    "description": "Hitung uang yang kamu punya sekarang.",
+    "review": "Tinjau penyesuaian",
+    "reviewHint": "Pastikan jumlahnya benar sebelum menyimpan.",
+    "required": "Isi saldo aktual. Ketik 0 jika tidak ada saldo.",
+    "comparison": "Perbandingan saldo",
+    "effect": "Penyesuaian tercatat di riwayat dan tidak mengubah anggaran.",
+    "current": "Saldo {{name}} sekarang",
+    "previous": "Saldo sebelumnya",
+    "backToWallets": "Kembali ke dompet",
+    "finish": "Selesai",
+    "title": "Cocokkan saldo",
+    "action": "Cocokkan saldo",
     "named": "Rekonsiliasi saldo {{name}}",
     "appBalance": "Saldo di aplikasi",
     "actualBalance": "Saldo aktual",
@@ -262,11 +332,20 @@
     "unavailable": "Dompet ini tidak tersedia atau sudah diarsipkan."
   },
   "import": {
+    "chooseFile": "Pilih berkas",
+    "ready": "Siap disimpan",
+    "previewCount": "{{count}} transaksi dalam pratinjau.",
+    "saveCount": "Simpan {{count}} transaksi",
+    "previewHint": "Periksa nominal dan dompet sebelum menyimpan.",
+    "replaceFile": "Ganti berkas",
+    "sourceRows": "{{count}} baris transaksi",
+    "needsAttention": "Perlu diperbaiki",
+    "blocked": "Perbaiki masalah ini sebelum mengimpor berkas.",
     "title": "Import transaksi XLSX",
     "description": "Pilih file rekap Famfina untuk memasukkan transaksi ke dompet pribadi. Koreksi saldo akan dicatat sebagai pemasukan atau pengeluaran dengan kategori Koreksi Saldo.",
     "file": "File rekap Famfina (.xlsx)",
     "reading": "Menyiapkan pratinjau…",
-    "preview": "Pratinjau import",
+    "preview": "Pratinjau impor",
     "count": "{{count}} transaksi siap diimport.",
     "skipped": "{{count}} transaksi sudah pernah diimport dan dilewati.",
     "newWallets": "Dompet baru dengan saldo awal Rp0 — {{names}}",
@@ -292,6 +371,8 @@
     }
   },
   "family": {
+    "description": "Uang bersama, dalam satu tempat.",
+    "memberCount": "{{count}} anggota",
     "title": "Dompet Keluarga",
     "create": "Buat grup",
     "groupName": "Nama grup",

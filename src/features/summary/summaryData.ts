@@ -3,7 +3,7 @@ import { walletBalances } from '@/features/manage/walletBalance'
 
 export type SummaryMode = 'month' | 'year'
 
-interface PeriodRange {
+export interface PeriodRange {
   start: string
   end: string
 }
@@ -14,6 +14,17 @@ export function calendarRange(month: string, mode: SummaryMode): PeriodRange {
   const date = new Date(`${month}-01T00:00:00Z`)
   date.setUTCMonth(date.getUTCMonth() + 1, 0)
   return { start: `${month}-01`, end: `${month}-${date.getUTCDate()}` }
+}
+
+export function summaryPeriod(params: URLSearchParams, today: string) {
+  const selected = params.get('period') ?? ''
+  const month = /^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$/.test(selected) ? selected : today.slice(0, 7)
+  const mode: SummaryMode = params.get('mode') === 'year' ? 'year' : 'month'
+  return { month, mode }
+}
+
+export function summaryPeriodQuery(month: string, mode: SummaryMode) {
+  return new URLSearchParams({ period: month, mode }).toString()
 }
 
 export function stepMonth(month: string, mode: SummaryMode, step: -1 | 1): string {
@@ -43,9 +54,11 @@ function walletOpeningDate(createdAt: unknown): string | undefined {
 export function summarize(wallets: Wallet[], transactions: Transaction[], range: PeriodRange) {
   const openingDates = new Map(wallets.map(wallet => [wallet.id, walletOpeningDate(wallet.createdAt)]))
   const allocation = new Map<string | null, bigint>()
+  const incomeAllocation = new Map<string | null, bigint>()
   const months = Array.from({ length: 12 }, () => ({ income: 0n, expenses: 0n }))
   let income = 0n
   let expenses = 0n
+  let adjustments = 0n
 
   function observeWallet(id: string, date: string) {
     const opening = openingDates.get(id)
@@ -55,31 +68,53 @@ export function summarize(wallets: Wallet[], transactions: Transaction[], range:
   for (const item of transactions) {
     observeWallet(item.walletId, item.date)
     if (item.type === 'transfer' && item.toWalletId) observeWallet(item.toWalletId, item.date)
-    if (item.date < range.start || item.date > range.end || item.type === 'transfer' || item.balanceAdjustment) continue
+    if (item.date < range.start || item.date > range.end || item.type === 'transfer') continue
 
-    const month = months[Number(item.date.slice(5, 7)) - 1]
     const amount = BigInt(item.amount)
+    if (item.balanceAdjustment) {
+      adjustments += item.type === 'income' ? amount : -amount
+      continue
+    }
+    const month = months[Number(item.date.slice(5, 7)) - 1]
+    const category = item.categoryId ?? null
     if (item.type === 'income') {
       income += amount
       month.income += amount
+      incomeAllocation.set(category, (incomeAllocation.get(category) ?? 0n) + amount)
     } else {
       expenses += amount
       month.expenses += amount
-      const id = item.categoryId ?? null
-      allocation.set(id, (allocation.get(id) ?? 0n) + amount)
+      allocation.set(category, (allocation.get(category) ?? 0n) + amount)
     }
   }
 
   const balances = walletBalances(transactions, range.end)
-  const closingBalance = wallets.reduce((sum, wallet) => {
+  const periodStart = new Date(`${range.start}T00:00:00Z`)
+  periodStart.setUTCDate(periodStart.getUTCDate() - 1)
+  const previousBalances = walletBalances(transactions, periodStart.toISOString().slice(0, 10))
+  let openingBalance = 0n
+  let newWalletBalances = 0n
+  let closingBalance = 0n
+  const walletTotals: { wallet: Wallet; amount: bigint }[] = []
+  for (const wallet of wallets) {
     const opening = openingDates.get(wallet.id)
     // With no creation date or transaction history, retain the recorded opening balance.
-    if (opening && opening > range.end) return sum
-    return sum + BigInt(wallet.initialBalance) + (balances.get(wallet.id) ?? 0n)
-  }, 0n)
+    if (opening && opening > range.end) continue
+    const initial = BigInt(wallet.initialBalance)
+    if (opening && opening >= range.start) newWalletBalances += initial
+    else openingBalance += initial + (previousBalances.get(wallet.id) ?? 0n)
+    const amount = initial + (balances.get(wallet.id) ?? 0n)
+    closingBalance += amount
+    walletTotals.push({ wallet, amount })
+  }
 
-  const categories = [...allocation].map(([id, amount]) => ({ id, amount }))
-    .sort((a, b) => a.amount === b.amount ? 0 : a.amount > b.amount ? -1 : 1)
+  function sortCategories(values: Map<string | null, bigint>) {
+    return [...values].map(([id, amount]) => ({ id, amount }))
+      .sort((a, b) => a.amount === b.amount ? 0 : a.amount > b.amount ? -1 : 1)
+  }
 
-  return { income, expenses, net: income - expenses, closingBalance, categories, months }
+  return {
+    income, expenses, net: income - expenses, closingBalance, openingBalance, newWalletBalances, adjustments, walletTotals,
+    categories: sortCategories(allocation), incomeCategories: sortCategories(incomeAllocation), months,
+  }
 }

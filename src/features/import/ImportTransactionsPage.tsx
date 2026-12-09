@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { ArrowDownLeft, ArrowLeft, ArrowRightLeft, ArrowUpRight, Check, CircleAlert, FileSpreadsheet, Info, Upload } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { getCategoryName } from '@/data/categoryName'
 import { useStore } from '@/data/StoreProvider'
 import { TransactionLoadState } from '@/features/transactions/TransactionLoadState'
 import { useTransactionData, type TransactionData } from '@/features/transactions/useTransactionData'
+import { formatDate } from '@/lib/date'
 import { formatRupiah } from '@/lib/money'
 import { ImportError, parseFamfinaRows, planFamfinaImport } from './famfinaImport'
 
@@ -15,20 +16,34 @@ type ParsedRows = ReturnType<typeof parseFamfinaRows>
 type Preview = Awaited<ReturnType<typeof planFamfinaImport>>
 
 const maxFileBytes = 2 * 1024 * 1024
+const activity = {
+  income: { Icon: ArrowDownLeft, colors: 'bg-income-soft text-income-ink', sign: '+' },
+  expense: { Icon: ArrowUpRight, colors: 'bg-lavender-soft text-lavender-ink', sign: '−' },
+  transfer: { Icon: ArrowRightLeft, colors: 'bg-primary-soft text-primary-ink', sign: '' },
+}
 
 export function ImportTransactionsPage() {
   const { t } = useTranslation()
   const { data, failed, retry } = useTransactionData()
 
-  return <section className="space-y-4 p-4">
-    <h1 className="text-2xl font-semibold">{t('import.title')}</h1>
+  return <section className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-xl flex-col gap-4 px-5 py-4 md:min-h-[min(46rem,calc(100dvh-4rem))]">
+    <div><Link to="/more" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+      <ArrowLeft size={18} aria-hidden="true" />{t('page.more')}
+    </Link></div>
+    <header className="space-y-1">
+      <h1 className="text-[1.875rem] leading-tight font-bold tracking-tight">{t('import.preview')}</h1>
+      <p className="text-sm text-muted-foreground">{t('import.previewHint')}</p>
+    </header>
     {data && !failed ? <ImportForm data={data} /> : <TransactionLoadState failed={failed} retry={retry} />}
   </section>
 }
 
 function ImportForm({ data: { wallets, categories, items, revision, pendingIds } }: { data: TransactionData }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const store = useStore()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const importing = useRef(false)
+  const [fileName, setFileName] = useState('')
   const [rows, setRows] = useState<ParsedRows | null>(null)
   const [reading, setReading] = useState(false)
   const [pending, setPending] = useState(true)
@@ -59,7 +74,8 @@ function ImportForm({ data: { wallets, categories, items, revision, pendingIds }
     const input = event.currentTarget
     const file = input.files?.[0]
     input.value = ''
-    if (!file) return
+    if (!file || reading || importing.current) return
+    setFileName(file.name)
     setRows(null)
     setError(null)
     setDone(null)
@@ -84,7 +100,8 @@ function ImportForm({ data: { wallets, categories, items, revision, pendingIds }
   }
 
   async function save() {
-    if (!plan?.transactions.length || plan.balanceError || pending || pendingIds.size || saving) return
+    if (!plan?.transactions.length || plan.balanceError || pending || pendingIds.size || importing.current) return
+    importing.current = true
     setSaving(true)
     setError(null)
     try {
@@ -95,47 +112,88 @@ function ImportForm({ data: { wallets, categories, items, revision, pendingIds }
       setError(new ImportError(failure instanceof Error && failure.message === 'import-stale' ? 'stale' : 'save'))
     } finally {
       setSaving(false)
+      importing.current = false
     }
   }
 
   const walletMap = new Map([...wallets, ...(plan?.wallets ?? [])].map(wallet => [wallet.id, wallet.name]))
   const categoryMap = new Map([...categories, ...(plan?.categories ?? [])].map(category => [category.id, getCategoryName(category, t)]))
+  const blockingValidation = Boolean(problem && !plan)
+  const canImport = Boolean(plan?.transactions.length && !plan.balanceError)
+  const synced = !pending && !pendingIds.size
+
   return <>
-    <p className="text-sm text-muted-foreground">{t('import.description')}</p>
-    <Label htmlFor="famfina-file">{t('import.file')}</Label>
-    <Input id="famfina-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      disabled={reading || saving} onChange={event => void chooseFile(event)} />
-    {(reading || (rows && !validated)) && <p role="status">{t('import.reading')}</p>}
-    {problem && <p role="alert" className="text-sm text-destructive">{t(`import.errors.${problem.message}`, problem.details)}</p>}
-    {done !== null && <div className="space-y-2">
-      <p role="status">{t('import.saved', { count: done })}</p>
-      <Link to="/transactions" className="underline">{t('page.transactions')}</Link>
-    </div>}
-    {plan && <section className="space-y-3 rounded-xl border p-4">
-      <h2 className="font-semibold">{t('import.preview')}</h2>
-      <p>{t('import.count', { count: plan.transactions.length })}</p>
-      {plan.skipped > 0 && <p className="text-sm">{t('import.skipped', { count: plan.skipped })}</p>}
-      {plan.wallets.length > 0 && <p className="break-words text-sm">
-        {t('import.newWallets', { names: plan.wallets.map(wallet => wallet.name).join(', ') })}
-      </p>}
-      {plan.categories.length > 0 && <p className="break-words text-sm">
-        {t('import.newCategories', { names: plan.categories.map(category => category.name).join(', ') })}
-      </p>}
-      {plan.balanceError && <p role="alert" className="break-words text-sm text-destructive">{t('import.errors.balance', plan.balanceError)}</p>}
-      {plan.transactions.length > 0 && <>
-        <ul className="max-h-80 divide-y overflow-y-auto rounded-lg border px-3">
-          {plan.transactions.map(item => <li key={item.id} className="space-y-1 break-words py-2 text-sm">
-            <p className="font-medium">{t(`transactions.types.${item.type}`)} · {formatRupiah(item.amount)}</p>
-            <p>{item.date} · {walletMap.get(item.walletId)}{item.toWalletId && ` → ${walletMap.get(item.toWalletId)}`}</p>
-            {(item.categoryId || item.note) && <p className="text-muted-foreground">
-              {[item.categoryId && categoryMap.get(item.categoryId), item.note].filter(Boolean).join(' · ')}
-            </p>}
-          </li>)}
-        </ul>
-        {(pending || pendingIds.size > 0) && <p role="status" className="text-sm">{t('import.pending')}</p>}
-        <Button className="h-11 w-full sm:w-auto" disabled={saving || Boolean(plan.balanceError) || pending || pendingIds.size > 0}
-          onClick={() => void save()}>{t(saving ? 'import.saving' : 'import.confirm')}</Button>
-      </>}
+    {!fileName && <p className="text-sm text-muted-foreground">{t('import.description')}</p>}
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-income-soft text-income-ink">
+        <FileSpreadsheet size={19} aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1 basis-28">
+        <p className="break-words text-sm font-semibold">{fileName || t('import.file')}</p>
+        {rows && <p className="text-xs text-muted-foreground">{t('import.sourceRows', { count: rows.length })}</p>}
+      </div>
+      <Input ref={fileInput} id="famfina-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        hidden disabled={reading || saving} onChange={event => void chooseFile(event)} />
+      <Button type="button" variant="ghost" className="h-11 rounded-xl px-2 text-xs font-semibold text-primary-ink"
+        disabled={reading || saving} onClick={() => fileInput.current?.click()}>
+        {t(fileName ? 'import.replaceFile' : 'import.chooseFile')}<Upload aria-hidden="true" />
+      </Button>
+    </div>
+    {(reading || (rows && !validated)) && <p role="status" className="rounded-xl bg-primary-soft p-3 text-sm text-primary-ink">{t('import.reading')}</p>}
+    {(problem || plan?.balanceError) && <section className="space-y-2">
+      <h2 className="text-lg font-bold tracking-tight">{t('import.needsAttention')}</h2>
+      <div role="alert" className="flex items-start gap-2 rounded-2xl bg-destructive/10 p-3 text-sm text-destructive">
+        <CircleAlert size={18} className="shrink-0" aria-hidden="true" />
+        <div className="min-w-0 space-y-1 break-words">
+          {problem && <p>{t(`import.errors.${problem.message}`, problem.details)}</p>}
+          {plan?.balanceError && <p>{t('import.errors.balance', plan.balanceError)}</p>}
+          {(blockingValidation || plan?.balanceError) && <p>{t('import.blocked')}</p>}
+        </div>
+      </div>
     </section>}
+    {done !== null && <div className="space-y-2 rounded-2xl bg-income-soft px-4 py-3 text-income-ink">
+      <p role="status" className="flex items-center gap-2 font-semibold"><Check size={18} aria-hidden="true" />{t('import.saved', { count: done })}</p>
+      <Link to="/transactions" className="inline-flex min-h-11 items-center text-sm font-semibold underline">{t('page.transactions')}</Link>
+    </div>}
+    {plan && <>
+      <div className="flex items-start gap-2 rounded-xl bg-primary-soft p-3 text-sm text-primary-ink">
+        <Info size={18} className="shrink-0" aria-hidden="true" />
+        <div className="min-w-0 space-y-1 break-words">
+          {!plan.balanceError && <p>{t('import.count', { count: plan.transactions.length })}</p>}
+          {plan.skipped > 0 && <p>{t('import.skipped', { count: plan.skipped })}</p>}
+          {plan.wallets.length > 0 && <p>{t('import.newWallets', { names: plan.wallets.map(wallet => wallet.name).join(', ') })}</p>}
+          {plan.categories.length > 0 && <p>{t('import.newCategories', { names: plan.categories.map(category => category.name).join(', ') })}</p>}
+          {plan.balanceError && !plan.wallets.length && !plan.categories.length && !plan.skipped && <p>{t('import.previewCount', { count: plan.transactions.length })}</p>}
+        </div>
+      </div>
+      {plan.transactions.length > 0 && <section className="space-y-2">
+        <h2 className="text-lg font-bold tracking-tight">{t(canImport ? 'import.ready' : 'page.transactions')}</h2>
+        <ul className="divide-y rounded-2xl border bg-card px-3">
+          {plan.transactions.map(item => {
+            const { Icon, colors, sign } = activity[item.type]
+            const type = t(`transactions.types.${item.type}`)
+            const category = item.categoryId ? categoryMap.get(item.categoryId) : undefined
+            const wallet = [walletMap.get(item.walletId), item.toWalletId && walletMap.get(item.toWalletId)].filter(Boolean).join(' → ')
+            return <li key={item.id} className="flex items-start gap-3 py-2.5">
+              <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${colors}`}><Icon size={18} aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+                  <p className="break-words font-semibold">{item.note || category || type}</p>
+                  <p className={`break-words font-medium tabular-nums ${item.type === 'income' ? 'text-income-ink' : ''}`}>{sign}{formatRupiah(item.amount)}</p>
+                </div>
+                <p className="break-words text-xs text-muted-foreground">
+                  {[formatDate(item.date, i18n.language === 'en' ? 'en' : 'id', 'short'), type, wallet, item.note && category].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+            </li>
+          })}
+        </ul>
+      </section>}
+      {canImport && !synced && <p role="status" className="text-sm text-muted-foreground">{t('import.pending')}</p>}
+      {plan.transactions.length > 0 && <div className="sticky bottom-[env(safe-area-inset-bottom)] z-10 mt-auto bg-background pt-2 pb-3 md:static md:pb-0">
+        <Button className="min-h-[3.25rem] w-full rounded-xl font-semibold" disabled={saving || !canImport || !synced}
+          onClick={() => void save()}>{t(saving ? 'import.saving' : 'import.saveCount', { count: plan.transactions.length })}<Check aria-hidden="true" /></Button>
+      </div>}
+    </>}
   </>
 }

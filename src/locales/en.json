@@ -1,5 +1,6 @@
 {
   "nav": {
+    "addShort": "Add",
     "summary": "Summary",
     "transactions": "Transactions",
     "add": "Add transaction",
@@ -14,6 +15,15 @@
     "more": "More"
   },
   "settings": {
+    "moreSubtitle": "Set up how you track your money.",
+    "personalSpace": "Personal space",
+    "finance": "Finances",
+    "data": "Data",
+    "appearance": "Appearance",
+    "walletHint": "View and reconcile balances",
+    "categoryHint": "Manage transaction labels",
+    "familyHint": "Track money together",
+    "importHint": "Review transactions from a spreadsheet",
     "language": "Language",
     "theme": "Theme",
     "themeLight": "Light",
@@ -83,6 +93,17 @@
     "cancel": "Cancel"
   },
   "manage": {
+    "description": {
+      "wallets": "See your balances and choose a wallet to reconcile.",
+      "categories": "Organize transactions into income and expense categories."
+    },
+    "activeWalletTotal": "Active wallet balance",
+    "walletTotal": "Total wallet balance",
+    "walletCount_one": "{{count}} wallet · Personal",
+    "walletCount_other": "{{count}} wallets · Personal",
+    "walletList": "Your wallets",
+    "walletSelected": "{{name}} is selected for reconciliation.",
+    "walletEmptyHint": "Add a wallet such as cash or a bank account before reconciling a balance.",
     "title": {
       "wallets": "Wallets",
       "categories": "Categories"
@@ -146,6 +167,11 @@
     "dismiss": "Dismiss"
   },
   "transactions": {
+    "historyDescription": "History of income, expenses, and transfers.",
+    "editorDescription": "Record income, expenses, or transfers between wallets.",
+    "saved": "Transaction saved",
+    "saving": "Saving transaction…",
+    "emptyTitle": "No transactions yet",
     "types": {
       "expense": "Expense",
       "income": "Income",
@@ -188,6 +214,23 @@
     "reopen": "Open change"
   },
   "budget": {
+    "created": "Budget created",
+    "subtitle": "See how much you can still spend.",
+    "activeCount_one": "{{count}} active budget",
+    "activeCount_other": "{{count}} active budgets",
+    "emptyTitle": "No budgets yet",
+    "emptyHint": "Start with an expense category to make spending easier to manage.",
+    "createTitle": "Create budget",
+    "editorHint": "Set a spending limit for the categories you choose.",
+    "chooseCategories": "Choose categories",
+    "automaticHint": "Expenses in the selected categories count toward this budget automatically.",
+    "ofLimit": "of {{amount}}",
+    "usedAmount": "{{amount}} spent",
+    "status": {
+      "good": "On track",
+      "warning": "Near limit",
+      "over": "Over limit"
+    },
     "add": "Add budget",
     "edit": "Edit budget",
     "amount": "Budget amount",
@@ -227,10 +270,30 @@
     "historySettings": "History uses your current budget settings."
   },
   "summary": {
+    "personal": "Personal",
+    "subtitle": "See where your money goes.",
+    "asOf": "As of {{date}}",
+    "viewAll": "View all",
+    "detailPeriod": "{{dates}} · Personal",
+    "balancesByWallet": "Balance by wallet",
+    "balanceCalculation": "Balance calculation",
+    "openingBalance": "Opening balance",
+    "newWalletBalances": "Opening balances of new wallets",
+    "otherBalanceChanges": "Other balance changes",
+    "totalIncome": "Total income",
+    "totalExpenses": "Total expenses",
+    "noIncome": "No income in this period.",
+    "incomeSources": "Income sources",
+    "incomeHistory": "Income history",
+    "expenseHistory": "Recent expenses",
+    "transactionCount_one": "{{count}} transaction in this period.",
+    "transactionCount_other": "{{count}} transactions in this period.",
+    "viewWallets": "View wallets",
+    "viewTransactions": "View all transactions",
     "month": "Month",
     "year": "Year",
     "periodMode": "Reporting period",
-    "net": "Net",
+    "net": "Net cash flow",
     "closingBalance": "Closing balance",
     "spendingByCategory": "Spending by category",
     "activeBudgets": "Current budgets",
@@ -243,6 +306,16 @@
     "topCategories": "Top spending categories"
   },
   "reconcile": {
+    "description": "Count the money you have right now.",
+    "review": "Review adjustment",
+    "reviewHint": "Check the amounts before you save.",
+    "required": "Enter the actual balance. Use 0 if the wallet is empty.",
+    "comparison": "Balance comparison",
+    "effect": "This adjustment is recorded in your history and does not change your budgets.",
+    "current": "Current balance in {{name}}",
+    "previous": "Previous balance",
+    "backToWallets": "Back to wallets",
+    "finish": "Done",
     "title": "Reconcile balance",
     "action": "Reconcile",
     "named": "Reconcile balance for {{name}}",
@@ -263,6 +336,18 @@
     "unavailable": "This wallet is unavailable or archived."
   },
   "import": {
+    "chooseFile": "Choose file",
+    "ready": "Ready to import",
+    "previewCount_one": "{{count}} transaction in this preview.",
+    "previewCount_other": "{{count}} transactions in this preview.",
+    "saveCount_one": "Import {{count}} transaction",
+    "saveCount_other": "Import {{count}} transactions",
+    "previewHint": "Check the transaction amounts and wallets before saving.",
+    "replaceFile": "Change file",
+    "sourceRows_one": "{{count}} transaction row",
+    "sourceRows_other": "{{count}} transaction rows",
+    "needsAttention": "Review required",
+    "blocked": "Resolve this issue before importing the file.",
     "title": "Import XLSX transactions",
     "description": "Choose a Famfina export to import transactions into your personal wallets. Balance corrections are recorded as income or expenses under Koreksi Saldo.",
     "file": "Famfina export (.xlsx)",
@@ -296,6 +381,9 @@
     }
   },
   "family": {
+    "description": "Manage shared funds and see your family’s activity in one place.",
+    "memberCount_one": "{{count}} member",
+    "memberCount_other": "{{count}} members",
     "title": "Family Wallets",
     "create": "Create group",
     "groupName": "Group name",
