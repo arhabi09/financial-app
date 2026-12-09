@@ -6,10 +6,10 @@ Diperbarui 9 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan 
 
 | Bagian | Status saat dicek |
 | --- | --- |
-| GitHub `main` | `5e85119` sudah memuat [PR #12](https://github.com/arhabi09/financial-app/pull/12), perbaikan OCR struk dan bukti pembayaran. |
-| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) masih menyajikan bundle rilis scan struk dari `8bebc86`. Bundle yang disajikan sama dengan yang ada di APK 1.6. |
-| APK pengguna | Versi **1.6**, `versionCode 7`, paket `com.naufal.financialapp`. File berada di `android/app/build/outputs/apk/release/financial-app.apk` pada checkout utama. |
-| Kandidat rilis | Deploy `main` untuk membawa PR #12 ke web dan APK. Jika APK yang dipakai masih 1.6 kode 7, gunakan **1.7** dengan `versionCode 8`. |
+| GitHub `main` | `ce44a51` sudah memuat [PR #12](https://github.com/arhabi09/financial-app/pull/12), perbaikan OCR struk dan bukti pembayaran, dan dokumen handoff ini. |
+| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) menyajikan bundle `index-w7ht8rfs.js` dari `ce44a51`, dideploy 9 Desember 2026. |
+| APK pengguna | Versi **1.7**, `versionCode 8`, paket `com.naufal.financialapp`, dibangun dari `ce44a51`. Sertifikat rilis sama dengan 1.6 (SHA-256 `330eb60b…c4d401f1`). File berada di `android/app/build/outputs/apk/release/financial-app.apk` pada checkout utama. APK 1.6 disimpan di sebelahnya sebagai `financial-app-1.6.apk`. |
+| Kandidat rilis | Belum diuji di HP fisik. Rilis berikutnya memakai `versionCode 9`. |
 | Checkout | Untuk rilis, mulai dari worktree bersih yang berbasis `origin/main`. |
 
 PR #12 diuji dengan foto asli struk Toko Kopi Tuku. Hasilnya **Rp50.000**, **6 Maret 2024**, **Toko Kopi Tuku**, dan kategori **Makanan & Minuman**. OCR browser juga diuji dengan gambar sintetis bukti bayar QRIS, transfer bank, QRIS pending, minimarket, SPBU, dan token listrik. Tiga kasus pembayaran dan transfer diuji lagi lewat galeri emulator Android. Build web, build debug Android, unit test Android, dan 125 tes aplikasi lulus. Verifikasi berikutnya setelah rilis adalah mencoba galeri dan kamera dengan APK bertanda tangan di HP fisik.
