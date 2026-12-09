@@ -13,46 +13,37 @@ interface MonthFlow {
   expenses: bigint
 }
 
-const palette = ['#0f766e', '#b45309', '#4f46e5', '#be185d', '#0369a1', '#a21caf', '#4d7c0f', '#9a3412']
-const incomeColor = 'bg-teal-600 dark:bg-teal-400'
-const expenseColor = 'bg-amber-600 dark:bg-amber-400'
+const palette = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
+const incomeColor = 'bg-[var(--chart-3)]'
+const expenseColor = 'bg-[var(--chart-4)]'
 
 function ratio(part: bigint, total: bigint) {
   return total ? Number(part * 10000n / total) / 100 : 0
 }
 
-function donutSegments(categories: CategorySpend[], total: bigint) {
-  let running = 0n
-  const segments: string[] = []
-  for (const [index, { amount }] of categories.entries()) {
-    const start = ratio(running, total)
-    running += amount
-    segments.push(`${palette[index % palette.length]} ${start}% ${ratio(running, total)}%`)
-  }
-  return segments.join(',')
-}
-
-export function CategoryBreakdown({ categories, total, donut }: { categories: CategorySpend[]; total: bigint; donut: boolean }) {
+export function CategoryBreakdown({ categories, total, empty, income = false }: {
+  categories: CategorySpend[]
+  total: bigint
+  empty?: string
+  income?: boolean
+}) {
   const { t } = useTranslation()
-  const displayed = donut ? categories : categories.slice(0, 5)
+  if (!categories.length) return <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">{empty ?? t('summary.noExpenses')}</p>
 
-  return <>
-    {donut && total > 0n && <div className="relative mx-auto my-5 grid size-40 place-items-center rounded-full sm:size-48"
-      aria-hidden="true" style={{ background: `conic-gradient(${donutSegments(displayed, total)})` }}>
-      <div className="grid size-[68%] place-items-center rounded-full bg-card p-2">
-        <span className="break-all text-center text-sm font-semibold tabular-nums">{formatRupiah(total)}</span>
+  return <ul className="space-y-3 rounded-2xl border bg-card p-4">
+    {categories.map(({ name, amount }, index) => <li key={index} className="min-w-0 space-y-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+        <span className="min-w-0 break-words font-semibold">{name}</span>
+        <span className="tabular-nums">{formatRupiah(amount)}</span>
       </div>
-    </div>}
-    {displayed.length ? <ul className="divide-y">
-      {displayed.map(({ name, amount }, index) => <li key={index} className="flex items-start justify-between gap-3 py-2 text-sm">
-        <span className="flex min-w-0 items-start gap-2">
-          <span className="mt-1 size-3 shrink-0 rounded-full" style={{ backgroundColor: palette[index % palette.length] }} aria-hidden="true" />
-          <span className="break-words">{name}</span>
-        </span>
-        <span className="shrink-0 font-semibold tabular-nums">{formatRupiah(amount)}</span>
-      </li>)}
-    </ul> : <p className="text-sm text-muted-foreground">{t('summary.noExpenses')}</p>}
-  </>
+      <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <div className="h-full rounded-full" style={{
+          width: `${ratio(amount, total)}%`,
+          backgroundColor: income ? 'var(--chart-3)' : palette[index % palette.length],
+        }} />
+      </div>
+    </li>)}
+  </ul>
 }
 
 export function MonthlyCashFlow({ months }: { months: MonthFlow[] }) {

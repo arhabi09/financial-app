@@ -1,43 +1,38 @@
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Scale, Wallet } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { KantongBrand } from '@/app/KantongBrand'
 import { Button } from '@/components/ui/button'
 import { getCategoryName } from '@/data/categoryName'
-import { BudgetProgress } from '@/features/budgets/BudgetProgress'
-import { budgetPeriod } from '@/features/budgets/budgetPeriods'
+import { BudgetMeter } from '@/features/budgets/BudgetMeter'
+import { budgetPeriod, measureBudget } from '@/features/budgets/budgetPeriods'
 import { useBudgetData } from '@/features/budgets/useBudgetData'
 import { TransactionLoadState } from '@/features/transactions/TransactionLoadState'
+import { formatDate } from '@/lib/date'
 import { formatRupiah } from '@/lib/money'
 import { useLocalToday } from '@/lib/useLocalToday'
 import { CategoryBreakdown, MonthlyCashFlow } from './SummaryCharts'
-import { calendarRange, stepMonth, summarize, type SummaryMode } from './summaryData'
-
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
-    <h2 className="text-lg font-semibold">{title}</h2>
-    {children}
-  </section>
-}
+import { SummaryMetricCard } from './SummaryMetricCard'
+import { calendarRange, stepMonth, summarize, summaryPeriod, summaryPeriodQuery, type SummaryMode } from './summaryData'
 
 export function SummaryPage() {
   const { t, i18n } = useTranslation()
   const { data, budgets, budgetFailed, retryBudgets, ledgerFailed, retryLedger } = useBudgetData()
   const today = useLocalToday()
-  const [mode, setMode] = useState<SummaryMode>('month')
-  const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
-  const month = selectedMonth ?? today.slice(0, 7)
+  const [search, setSearch] = useSearchParams()
+  const { month, mode } = summaryPeriod(search, today)
+  const range = calendarRange(month, mode)
   const previous = stepMonth(month, mode, -1)
   const next = stepMonth(month, mode, 1)
-  const range = calendarRange(month, mode)
-  const locale = i18n.language === 'en' ? 'en-US' : 'id-ID'
+  const lang = i18n.language === 'en' ? 'en' : 'id'
+  const locale = lang === 'en' ? 'en-US' : 'id-ID'
   const longMonth = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' })
   const shortMonth = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' })
   const periodLabel = mode === 'year' ? month.slice(0, 4) :
     new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${range.start}T00:00:00Z`))
 
-  function changePeriod(target: string) {
-    setSelectedMonth(target === today.slice(0, 7) ? null : target)
+  function changePeriod(target: string, nextMode: SummaryMode = mode) {
+    setSearch(summaryPeriodQuery(target, nextMode), { replace: true })
   }
 
   const result = data ? summarize(data.wallets, data.items, range) : null
@@ -47,7 +42,7 @@ export function SummaryPage() {
     return today >= cycle.start && today <= cycle.end
   }) ?? []
   const dataCategories = new Map(data?.categories.map(category => [category.id, getCategoryName(category, t)]))
-  const categorySpend = result?.categories.map(category => ({
+  const categorySpend = result?.categories.slice(0, 5).map(category => ({
     amount: category.amount,
     name: category.id ? dataCategories.get(category.id) ?? t('budget.missingCategory') : t('summary.uncategorized'),
   })) ?? []
@@ -55,57 +50,84 @@ export function SummaryPage() {
     const date = new Date(Date.UTC(2024, index, 1))
     return { ...amounts, name: longMonth.format(date), short: shortMonth.format(date) }
   }) ?? []
+  const periodQuery = summaryPeriodQuery(month, mode)
 
-  return <section className="space-y-5 p-4">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold">{t('page.summary')}</h1>
-      <div className="inline-flex gap-1 rounded-lg bg-muted p-1" role="group" aria-label={t('summary.periodMode')}>
-        {(['month', 'year'] as const).map(option => <button type="button" key={option} aria-pressed={mode === option}
-          className="min-h-11 rounded-md px-4 text-sm font-medium aria-pressed:bg-background aria-pressed:shadow-sm"
-          onClick={() => setMode(option)}>
-          {t(`summary.${option}`)}
-        </button>)}
+  return <section className="space-y-4 p-5">
+    <header className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="md:hidden"><KantongBrand /></span>
+        <Link to="/family" className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs font-semibold hover:bg-accent">
+          <UserRound size={15} aria-hidden="true" />{t('summary.personal')}<ChevronRight size={14} aria-hidden="true" />
+        </Link>
+      </div>
+      <div>
+        <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight md:text-4xl">{t('page.summary')}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t('summary.subtitle')}</p>
       </div>
     </header>
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-2">
-      <Button type="button" variant="ghost" size="icon" className="size-11" disabled={previous === month}
-        aria-label={t('budget.previous')} onClick={() => changePeriod(previous)}><ChevronLeft aria-hidden="true" /></Button>
-      <h2 aria-live="polite" className="text-center font-semibold">{periodLabel}</h2>
-      <Button type="button" variant="ghost" size="icon" className="size-11" disabled={next === month}
-        aria-label={t('budget.next')} onClick={() => changePeriod(next)}><ChevronRight aria-hidden="true" /></Button>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="inline-flex min-h-11 items-center rounded-lg border bg-card">
+        <Button type="button" variant="ghost" className="size-11 px-0" aria-label={t('budget.previous')} disabled={previous === month} onClick={() => changePeriod(previous)}><ChevronLeft aria-hidden="true" /></Button>
+        <span aria-live="polite" className="inline-flex items-center gap-1.5 text-xs font-semibold sm:text-sm">
+          <CalendarDays className="hidden size-4 sm:block" aria-hidden="true" />{periodLabel}
+        </span>
+        <Button type="button" variant="ghost" className="size-11 px-0" aria-label={t('budget.next')} disabled={next === month} onClick={() => changePeriod(next)}><ChevronRight aria-hidden="true" /></Button>
+      </div>
+      <div className="inline-flex gap-1 rounded-xl bg-muted p-1" role="group" aria-label={t('summary.periodMode')}>
+        {(['month', 'year'] as const).map(option => <button type="button" key={option} aria-pressed={mode === option}
+          className="min-h-11 rounded-lg px-3 text-xs font-semibold text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary-ink sm:px-5 sm:text-sm"
+          onClick={() => changePeriod(month, option)}>{t(`summary.${option}`)}</button>)}
+      </div>
     </div>
     {!data || !result || ledgerFailed ? <TransactionLoadState failed={ledgerFailed} retry={retryLedger} /> : <>
-      <dl className="grid grid-cols-2 gap-3">
-        {[
-          { label: t('transactions.types.income'), value: result.income, icon: ArrowDownLeft, tone: 'text-teal-700 dark:text-teal-400' },
-          { label: t('transactions.types.expense'), value: result.expenses, icon: ArrowUpRight, tone: 'text-amber-700 dark:text-amber-400' },
-          { label: t('summary.net'), value: result.net, icon: Scale, tone: result.net < 0n ? 'text-rose-700 dark:text-rose-400' : 'text-foreground' },
-          { label: t('summary.closingBalance'), value: result.closingBalance, icon: Wallet, tone: 'text-foreground' },
-        ].map(({ label, value, icon: Icon, tone }) => <div key={label} className="min-w-0 rounded-xl border bg-card p-3 sm:p-4">
-          <dt className="flex items-start gap-2 text-xs text-muted-foreground sm:text-sm">
-            <Icon size={17} className={`shrink-0 ${tone}`} aria-hidden="true" />{label}
-          </dt>
-          <dd className={`mt-2 break-words text-base font-semibold tabular-nums sm:text-xl ${tone}`}>{formatRupiah(value)}</dd>
-        </div>)}
-      </dl>
-      <div className={`grid items-start gap-4 ${mode === 'year' ? 'xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]' : 'lg:grid-cols-2'}`}>
+      <div className="grid gap-2.5 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <SummaryMetricCard metric="balance" label={t('summary.closingBalance')} amount={result.closingBalance} to={`/summary/balance?${periodQuery}`}>
+          {t('summary.asOf', { date: formatDate(range.end, lang, 'long') })}
+        </SummaryMetricCard>
+        <div className="grid grid-cols-2 gap-2.5">
+          <SummaryMetricCard metric="income" label={t('transactions.types.income')} amount={result.income} to={`/summary/income?${periodQuery}`} />
+          <SummaryMetricCard metric="expense" label={t('transactions.types.expense')} amount={result.expenses} to={`/summary/expense?${periodQuery}`} />
+        </div>
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         {mode === 'month' ? <>
-          <Panel title={t('summary.spendingByCategory')}>
-            <CategoryBreakdown categories={categorySpend} total={result.expenses} donut />
-          </Panel>
-          <Panel title={t('summary.activeBudgets')}>
-            {!budgets || budgetFailed ? <TransactionLoadState failed={budgetFailed} retry={retryBudgets} /> : activeBudgets.length ? <ul className="space-y-3">
-              {activeBudgets.map(budget => <li key={budget.id} className="rounded-lg border p-3">
-                <Link to={`/budgets/${encodeURIComponent(budget.id)}`} className="inline-flex min-h-11 items-center break-words text-sm font-semibold hover:underline">
-                  {budget.name}
-                </Link>
-                <BudgetProgress budget={budget} range={budgetPeriod(budget, today)} data={data} today={today} />
-              </li>)}
-            </ul> : <p className="text-sm text-muted-foreground">{t('summary.noCurrentBudget')}</p>}
-          </Panel>
+          <section className="min-w-0 space-y-2">
+            <h2 className="text-lg font-bold tracking-tight">{t('summary.spendingByCategory')}</h2>
+            <CategoryBreakdown categories={categorySpend} total={result.expenses} />
+          </section>
+          <section className="min-w-0 space-y-2">
+            <header className="flex flex-wrap items-center justify-between gap-1">
+              <h2 className="text-lg font-bold tracking-tight">{t('summary.activeBudgets')}</h2>
+              <Link to="/budgets" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary-ink hover:underline">
+                {t('summary.viewAll')}<ChevronRight size={16} aria-hidden="true" />
+              </Link>
+            </header>
+            {!budgets || budgetFailed ? <TransactionLoadState failed={budgetFailed} retry={retryBudgets} /> : activeBudgets.length ? <ul className="space-y-2">
+              {activeBudgets.map(budget => {
+                const { remaining, percent, tone } = measureBudget(budget, budgetPeriod(budget, today), data.items, today)
+                return <li key={budget.id} className="rounded-2xl border bg-card px-3.5 pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <Link to={`/budgets/${encodeURIComponent(budget.id)}`} className="inline-flex min-h-11 items-center break-words text-sm font-semibold hover:underline">
+                      {budget.name}
+                    </Link>
+                    <span className={`text-xs tabular-nums ${remaining < 0n ? 'text-destructive' : 'text-expense-ink'}`}>
+                      {t(remaining < 0n ? 'budget.exceeded' : 'budget.remaining')} {formatRupiah(remaining < 0n ? -remaining : remaining)}
+                    </span>
+                  </div>
+                  <BudgetMeter percent={percent} tone={tone} />
+                </li>
+              })}
+            </ul> : <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">{t('summary.noCurrentBudget')}</p>}
+          </section>
         </> : <>
-          <Panel title={t('summary.cashFlow')}><MonthlyCashFlow months={chartMonths} /></Panel>
-          <Panel title={t('summary.topCategories')}><CategoryBreakdown categories={categorySpend} total={result.expenses} donut={false} /></Panel>
+          <section className="min-w-0 space-y-3 rounded-2xl border bg-card p-4">
+            <h2 className="text-lg font-bold tracking-tight">{t('summary.cashFlow')}</h2>
+            <MonthlyCashFlow months={chartMonths} />
+          </section>
+          <section className="min-w-0 space-y-2">
+            <h2 className="text-lg font-bold tracking-tight">{t('summary.topCategories')}</h2>
+            <CategoryBreakdown categories={categorySpend} total={result.expenses} />
+          </section>
         </>}
       </div>
     </>}

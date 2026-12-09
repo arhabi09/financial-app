@@ -1,78 +1,60 @@
-import { ArrowLeftRight, LayoutDashboard, Menu, PiggyBank, Plus, type LucideIcon } from 'lucide-react'
+import { ChartPie, Ellipsis, LayoutGrid, List, Plus, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { cn } from '@/lib/utils'
+import { KantongBrand } from './KantongBrand'
 
-type Tab = { to: string; labelKey: string; icon: LucideIcon; end?: boolean }
+type Tab = { to: string; labelKey: string; icon: LucideIcon; end?: boolean; paths?: string[] }
 
 const leftTabs: Tab[] = [
-  { to: '/', labelKey: 'nav.summary', icon: LayoutDashboard, end: true },
-  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight, end: true },
+  { to: '/', labelKey: 'nav.summary', icon: LayoutGrid, end: true, paths: ['/summary/'] },
+  { to: '/transactions', labelKey: 'nav.transactions', icon: List, end: true },
 ]
 const rightTabs: Tab[] = [
-  { to: '/budgets', labelKey: 'nav.budgets', icon: PiggyBank },
-  { to: '/more', labelKey: 'nav.more', icon: Menu },
+  { to: '/budgets', labelKey: 'nav.budgets', icon: ChartPie },
+  { to: '/more', labelKey: 'nav.more', icon: Ellipsis, paths: ['/family'] },
 ]
 
-function TabLink({ to, labelKey, icon: Icon, end }: Tab) {
+function TabLink({ to, labelKey, icon: Icon, end, paths }: Tab) {
   const { t } = useTranslation()
-  return (
-    <NavLink
-      to={to}
-      end={end}
-      className={({ isActive }) =>
-        cn(
-          // Phone: icon over label in the bottom bar. md+: icon beside label in the sidebar.
-          'flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-xs',
-          'md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-sm',
-          isActive
-            ? 'font-medium text-primary md:bg-accent md:text-accent-foreground'
-            : 'text-muted-foreground md:hover:bg-accent/50',
-        )
-      }
-    >
-      <Icon className="size-5" aria-hidden="true" />
-      <span>{t(labelKey)}</span>
-    </NavLink>
-  )
+  const { pathname } = useLocation()
+  const related = paths?.some(path => pathname.startsWith(path))
+  return <NavLink to={to} end={end}
+    className={({ isActive }) => cn(
+      'group flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[0.625rem] sm:text-xs',
+      'md:flex-none md:flex-row md:justify-start md:gap-2 md:pr-3 md:text-sm',
+      isActive || related ? 'font-semibold text-primary-ink md:bg-primary-soft' : 'text-muted-foreground hover:text-foreground',
+    )}>
+    {({ isActive }) => <>
+      <span className={cn('grid h-7 w-12 place-items-center rounded-full md:w-10', (isActive || related) && 'bg-primary-soft')}>
+        <Icon className="size-[1.125rem]" aria-hidden="true" />
+      </span>
+      <span className="max-w-full truncate">{t(labelKey)}</span>
+    </>}
+  </NavLink>
 }
 
-/**
- * Single navigation for every screen size, reshaped by CSS only:
- * below md (768px) a bottom bar with a round centre "+" button;
- * from md up a left sidebar with the add button above the menu.
- */
-export function AppNav() {
+export function AppNav({ hideOnMobile }: { hideOnMobile: boolean }) {
   const { t } = useTranslation()
-  return (
-    <nav
-      className={cn(
-        'fixed inset-x-0 bottom-0 mx-auto max-w-md border-t bg-background pb-[env(safe-area-inset-bottom)]',
-        'md:inset-y-0 md:right-auto md:left-0 md:mx-0 md:w-60 md:max-w-none md:border-t-0 md:border-r md:p-4 md:pt-[calc(1rem+env(safe-area-inset-top))]',
-      )}
-    >
-      <p className="hidden px-3 pb-4 text-lg font-semibold md:block">Financial App</p>
-      <div className="flex h-16 items-center md:h-auto md:flex-col md:items-stretch md:gap-1">
-        {leftTabs.map((tab) => (
-          <TabLink key={tab.to} {...tab} />
-        ))}
-        <div className="flex flex-1 justify-center md:order-first md:mb-4 md:flex-none">
-          <Link
-            to="/transactions/new"
-            aria-label={t('nav.add')}
-            className={cn(
-              '-mt-6 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg',
-              'md:mt-0 md:h-11 md:w-full md:gap-2 md:rounded-lg md:text-sm md:font-medium md:shadow-none',
-            )}
-          >
-            <Plus className="size-7 md:size-5" aria-hidden="true" />
-            <span className="hidden md:inline">{t('nav.add')}</span>
-          </Link>
-        </div>
-        {rightTabs.map((tab) => (
-          <TabLink key={tab.to} {...tab} />
-        ))}
+  return <nav className={cn(
+    'fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md border-t bg-sidebar pb-[env(safe-area-inset-bottom)]',
+    'md:inset-y-0 md:right-auto md:left-0 md:mx-0 md:w-60 md:max-w-none md:border-t-0 md:border-r md:p-4 md:pt-[calc(1rem+env(safe-area-inset-top))]',
+    hideOnMobile && 'hidden md:block',
+  )}>
+    <Link to="/" className="mb-5 hidden rounded-lg px-2 py-1 md:inline-flex"><KantongBrand /></Link>
+    <div className="flex h-[4.25rem] items-center px-2 md:h-auto md:flex-col md:items-stretch md:gap-1 md:px-0">
+      {leftTabs.map(tab => <TabLink key={tab.to} {...tab} />)}
+      <div className="flex min-w-0 flex-1 justify-center md:order-first md:mb-4 md:flex-none">
+        <Link to="/transactions/new" aria-label={t('nav.add')}
+          className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.625rem] text-muted-foreground sm:text-xs md:w-full md:flex-row md:gap-2 md:bg-primary md:text-sm md:font-semibold md:text-primary-foreground">
+          <span className="grid h-10 w-12 place-items-center rounded-2xl bg-primary text-primary-foreground md:size-auto">
+            <Plus className="size-6 md:size-5" aria-hidden="true" />
+          </span>
+          <span className="md:hidden">{t('nav.addShort')}</span>
+          <span className="hidden md:inline">{t('nav.add')}</span>
+        </Link>
       </div>
-    </nav>
-  )
+      {rightTabs.map(tab => <TabLink key={tab.to} {...tab} />)}
+    </div>
+  </nav>
 }

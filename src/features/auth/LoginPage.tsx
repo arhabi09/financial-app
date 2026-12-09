@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate } from 'react-router'
+import { KantongBrand } from '@/app/KantongBrand'
 import { FullScreenSpinner, useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -63,11 +64,11 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-muted/40 p-4 pt-[env(safe-area-inset-top)]">
-      <Card className="w-full max-w-sm">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-5 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <Card className="w-full max-w-sm rounded-2xl border bg-card shadow-sm">
         <CardHeader>
-          <p className="text-sm text-muted-foreground">Financial App</p>
-          <h1 className="text-2xl font-semibold">{t('auth.title')}</h1>
+          <KantongBrand />
+          <h1 className="mt-2 text-[1.875rem] leading-tight font-bold tracking-tight">{t('auth.title')}</h1>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -78,7 +79,7 @@ export function LoginPage() {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                className="h-11"
+                className="h-11 rounded-xl"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -89,7 +90,7 @@ export function LoginPage() {
                 id="password"
                 type="password"
                 autoComplete="current-password"
-                className="h-11"
+                className="h-11 rounded-xl"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -102,19 +103,19 @@ export function LoginPage() {
                 {t(message.key)}
               </p>
             )}
-            <Button type="submit" className="h-11 w-full" disabled={busy}>
+            <Button type="submit" className="min-h-12 w-full rounded-2xl" disabled={busy}>
               {t('auth.signIn')}
             </Button>
             <Button type="button" variant="link" className="w-full" onClick={handleForgot} disabled={busy}>
               {t('auth.forgot')}
             </Button>
           </form>
-          <Button type="button" variant="outline" className="mt-2 h-11 w-full" disabled={busy} onClick={() => void handleGoogle()}>
+          <Button type="button" variant="outline" className="mt-2 h-11 w-full rounded-xl" disabled={busy} onClick={() => void handleGoogle()}>
             {t('auth.googleSignIn')}
           </Button>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             {t('auth.noAccount')}{' '}
-            <Link to="/register" className="inline-flex min-h-11 items-center font-medium text-primary underline">{t('auth.register')}</Link>
+            <Link to="/register" className="inline-flex min-h-11 items-center font-medium text-primary-ink underline">{t('auth.register')}</Link>
           </p>
         </CardContent>
       </Card>

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryStore } from '@/data/memory/memoryStore'
 import { renderApp } from '@/test/renderApp'
@@ -18,7 +18,7 @@ test('creates a wallet with a nonnegative whole-Rupiah balance and can archive a
   await user.type(balance, '50000')
   expect(balance).toHaveValue('50,000')
   await user.click(screen.getByRole('button', { name: 'Simpan' }))
-  expect(await screen.findByText('Rp 50.000')).toBeInTheDocument()
+  expect(await within(await screen.findByRole('listitem')).findByText('Rp 50.000')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Arsipkan Tunai' }))
   await user.click(await screen.findByRole('button', { name: 'Pulihkan Tunai' }))
   expect(await screen.findByRole('button', { name: 'Arsipkan Tunai' })).toBeInTheDocument()
@@ -74,8 +74,8 @@ test('editing a wallet name preserves another device’s balance change', async 
   const user = userEvent.setup()
   renderApp('/more/wallets', { store })
   await user.click(await screen.findByRole('button', { name: 'Edit Tunai' }))
-  await store.wallets.update('cash', { initialBalance: 125000 })
-  await screen.findByText('Rp 125.000')
+  await act(() => store.wallets.update('cash', { initialBalance: 125000 }))
+  expect(await within(screen.getByRole('listitem')).findByText('Rp 125.000')).toBeInTheDocument()
   await user.clear(screen.getByLabelText('Nama'))
   await user.type(screen.getByLabelText('Nama'), 'Uang tunai')
   await user.click(screen.getByRole('button', { name: 'Simpan' }))

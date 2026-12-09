@@ -1,6 +1,9 @@
-import { ChevronRight, FileUp, Tag, Users, Wallet } from 'lucide-react'
+import {
+  ChevronRight, FileSpreadsheet, Globe, LogOut, Monitor, Moon, Sun, Tags, UserRound, Users, Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import { Link } from 'react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/auth/AuthProvider'
 import {
@@ -28,34 +31,84 @@ const LANGUAGE_OPTIONS: Array<{ value: Language; label: string }> = [
   { value: 'en', label: 'English' },
 ]
 
-const THEME_OPTIONS: Array<{ value: Theme; labelKey: string }> = [
-  { value: 'light', labelKey: 'settings.themeLight' },
-  { value: 'dark', labelKey: 'settings.themeDark' },
-  { value: 'system', labelKey: 'settings.themeSystem' },
+const THEME_OPTIONS: Array<{ value: Theme; labelKey: string; icon: LucideIcon }> = [
+  { value: 'light', labelKey: 'settings.themeLight', icon: Sun },
+  { value: 'dark', labelKey: 'settings.themeDark', icon: Moon },
+  { value: 'system', labelKey: 'settings.themeSystem', icon: Monitor },
 ]
+
+const FINANCE_LINKS = [
+  ['/more/wallets', 'manage.title.wallets', 'settings.walletHint', Wallet, 'bg-primary-soft text-primary-ink'],
+  ['/more/categories', 'manage.title.categories', 'settings.categoryHint', Tags, 'bg-expense-soft text-expense-ink'],
+  ['/family', 'family.title', 'settings.familyHint', Users, 'bg-lavender-soft text-lavender-ink'],
+] as const
+
+const DATA_LINKS = [
+  ['/more/import', 'import.title', 'settings.importHint', FileSpreadsheet, 'bg-income-soft text-income-ink'],
+] as const
+
+function IconTile({ icon: Icon, className }: { icon: LucideIcon; className: string }) {
+  return <span className={`grid size-[2.625rem] shrink-0 place-items-center rounded-2xl ${className}`}>
+    <Icon className="size-5" aria-hidden="true" />
+  </span>
+}
+
+function LinkGroup({ title, items }: {
+  title: string
+  items: readonly (readonly [string, string, string, LucideIcon, string])[]
+}) {
+  const { t } = useTranslation()
+  const groupId = useId()
+  return <section className="space-y-1.5">
+    <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+    <ul className="divide-y rounded-2xl border bg-card px-3">
+      {items.map(([to, label, hint, icon, colors]) => <li key={to}>
+        <Link to={to} aria-labelledby={`${groupId}-${label}`} aria-describedby={`${groupId}-${hint}`}
+          className="flex min-h-[3.875rem] items-center gap-3 rounded-xl py-2.5 hover:bg-muted/60 focus-visible:outline-2">
+          <IconTile icon={icon} className={colors} />
+          <span className="min-w-0 flex-1">
+            <span id={`${groupId}-${label}`} className="block wrap-anywhere font-bold">{t(label)}</span>
+            <span id={`${groupId}-${hint}`} className="block text-xs text-muted-foreground">{t(hint)}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </Link>
+      </li>)}
+    </ul>
+  </section>
+}
 
 function OptionGroup<T extends string>({
   title,
   name,
+  icon,
   value,
   options,
   onChange,
 }: {
   title: string
   name: string
+  icon: LucideIcon
   value: T
-  options: Array<{ value: T; label: string }>
+  options: Array<{ value: T; label: string; icon?: LucideIcon }>
   onChange: (value: T) => void
 }) {
   return (
-    <fieldset className="space-y-3 rounded-xl border p-4">
-      <legend className="px-1 text-sm font-medium text-muted-foreground">{title}</legend>
-      <RadioGroup value={value} onValueChange={(v) => onChange(v as T)}>
-        {options.map((o) => (
-          <div key={o.value} className="flex min-h-11 items-center gap-3">
-            <RadioGroupItem value={o.value} id={`${name}-${o.value}`} />
-            <Label htmlFor={`${name}-${o.value}`} className="flex-1 text-base">
-              {o.label}
+    <fieldset className="min-w-0 rounded-2xl border bg-card p-3" aria-labelledby={`settings-${name}-label`}>
+      <div className="flex items-center gap-3">
+        <IconTile icon={icon} className="bg-lavender-soft text-lavender-ink" />
+        <div>
+          <p id={`settings-${name}-label`} className="font-bold">{title}</p>
+          <p className="text-xs text-muted-foreground">{options.find(option => option.value === value)?.label}</p>
+        </div>
+      </div>
+      <RadioGroup value={value} onValueChange={(v) => onChange(v as T)} aria-labelledby={`settings-${name}-label`}
+        className="mt-3 flex flex-wrap gap-1 rounded-xl bg-muted/75 p-1">
+        {options.map(({ value: option, label, icon: OptionIcon }) => (
+          <div key={option} className="relative flex min-w-fit flex-1 items-center rounded-lg has-data-[state=checked]:bg-primary-soft has-data-[state=checked]:text-primary-ink has-focus-visible:ring-2 has-focus-visible:ring-ring">
+            <RadioGroupItem value={option} id={`${name}-${option}`} className="sr-only" />
+            <Label htmlFor={`${name}-${option}`} className="min-h-11 flex-1 cursor-pointer justify-center gap-1.5 px-2 text-xs font-semibold">
+              {OptionIcon && <OptionIcon className="size-3.5 shrink-0" aria-hidden="true" />}
+              {label}
             </Label>
           </div>
         ))}
@@ -88,16 +141,12 @@ function AccountSection() {
   useEffect(() => store.subscribePending(setPending), [store])
 
   return (
-    <section className="space-y-3 rounded-xl border p-4" aria-labelledby="account-title">
-      <h2 id="account-title" className="text-sm font-medium text-muted-foreground">
+    <section className="space-y-3 rounded-2xl border bg-card p-3.5" aria-labelledby="account-title">
+      <h2 id="account-title" className="text-lg font-bold tracking-tight">
         {t('account.title')}
       </h2>
-      <div>
-        <p className="text-sm text-muted-foreground">{t('account.signedInAs')}</p>
-        <p className="font-medium break-all">{user?.email}</p>
-      </div>
       {user?.googleLinked ? <p className="text-sm text-muted-foreground">{t('auth.googleLinked')}</p> :
-        <Button type="button" variant="outline" className="h-11 w-full" disabled={linking} onClick={() => void connectGoogle()}>
+        <Button type="button" variant="outline" className="h-11 w-full rounded-xl" disabled={linking} onClick={() => void connectGoogle()}>
           {t('auth.googleLink')}
         </Button>}
       {linkError && <p role="alert" className="text-sm text-destructive">{t(linkError)}</p>}
@@ -107,10 +156,10 @@ function AccountSection() {
       <Button
         variant="outline"
         disabled={linking}
-        className="h-11 w-full"
+        className="h-11 w-full rounded-xl"
         onClick={() => (pending ? setConfirming(true) : void signOut())}
       >
-        {t('account.signOut')}
+        <LogOut aria-hidden="true" />{t('account.signOut')}
       </Button>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
@@ -130,39 +179,43 @@ function AccountSection() {
 
 export function MorePage() {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const { settings, setLanguage, setTheme } = useSettings()
 
   return (
-    <section className="space-y-4 p-4">
-      <h1 className="text-2xl font-semibold">{t('page.more')}</h1>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {([
-          ['/more/wallets', 'manage.title.wallets', Wallet],
-          ['/family', 'family.title', Users],
-          ['/more/categories', 'manage.title.categories', Tag],
-          ['/more/import', 'import.title', FileUp],
-        ] as const).map(([to, label, Icon]) => (
-          <Link key={to} to={to} className="flex min-h-14 items-center gap-3 rounded-xl border px-4 font-medium hover:bg-accent">
-            <Icon size={20} aria-hidden="true" />
-            <span className="flex-1">{t(label)}</span>
-            <ChevronRight size={16} aria-hidden="true" />
-          </Link>
-        ))}
+    <section className="mx-auto max-w-2xl space-y-4 px-5 py-4">
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight">{t('page.more')}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t('settings.moreSubtitle')}</p>
+      </header>
+      <div className="flex min-h-[4.875rem] items-center gap-3 rounded-2xl bg-primary-soft p-4">
+        <IconTile icon={UserRound} className="bg-primary-soft text-primary-ink" />
+        <div className="min-w-0">
+          <p className="wrap-anywhere font-bold">{user?.email}</p>
+          <p className="text-xs text-muted-foreground">{t('settings.personalSpace')}</p>
+        </div>
       </div>
-      <OptionGroup
-        title={t('settings.language')}
-        name="language"
-        value={settings.language}
-        options={LANGUAGE_OPTIONS}
-        onChange={setLanguage}
-      />
-      <OptionGroup
-        title={t('settings.theme')}
-        name="theme"
-        value={settings.theme}
-        options={THEME_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
-        onChange={setTheme}
-      />
+      <LinkGroup title={t('settings.finance')} items={FINANCE_LINKS} />
+      <LinkGroup title={t('settings.data')} items={DATA_LINKS} />
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold tracking-tight">{t('settings.appearance')}</h2>
+        <OptionGroup
+          title={t('settings.theme')}
+          name="theme"
+          icon={Moon}
+          value={settings.theme}
+          options={THEME_OPTIONS.map(({ value, labelKey, icon }) => ({ value, label: t(labelKey), icon }))}
+          onChange={setTheme}
+        />
+        <OptionGroup
+          title={t('settings.language')}
+          name="language"
+          icon={Globe}
+          value={settings.language}
+          options={LANGUAGE_OPTIONS}
+          onChange={setLanguage}
+        />
+      </section>
       <AccountSection />
     </section>
   )

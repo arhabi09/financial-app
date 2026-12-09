@@ -36,7 +36,7 @@ export function FamilyMembers({ id, members, owner, repository }: {
           </select>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button type="button" variant="ghost" className="h-11" disabled={action.busy}>{t('family.remove')}</Button>
+              <Button type="button" variant="ghost" className="h-11 rounded-xl" disabled={action.busy}>{t('family.remove')}</Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
@@ -81,7 +81,7 @@ export function FamilyInvites({ id, repository }: { id: string; repository: Fami
       }, 'family.inviteCreated')
     }}>
       <div className={familyField}><Label htmlFor="family-invite-email">{t('auth.email')}</Label>
-        <Input id="family-invite-email" type="email" required maxLength={320} className="h-11" value={email} onChange={event => setEmail(event.target.value)} />
+        <Input id="family-invite-email" type="email" required maxLength={320} className="h-11 rounded-xl" value={email} onChange={event => setEmail(event.target.value)} />
       </div>
       <div className={familyField}><Label htmlFor="family-invite-role">{t('family.role')}</Label>
         <select id="family-invite-role" className={familySelect} value={role} onChange={event => setRole(event.target.value as InviteRole)}>
@@ -89,14 +89,14 @@ export function FamilyInvites({ id, repository }: { id: string; repository: Fami
           <option value="viewer">{t('family.roles.viewer')}</option>
         </select>
       </div>
-      <Button type="submit" className="h-11 justify-self-start" disabled={action.busy}>{t('family.makeInvite')}</Button>
+      <Button type="submit" className="h-11 justify-self-start rounded-xl" disabled={action.busy}>{t('family.makeInvite')}</Button>
     </form>
     {!list.items || list.failed ? <TransactionLoadState failed={list.failed} retry={list.retry} /> :
-      <ul className="space-y-2">{pending.map(invite => <li key={invite.id} className="space-y-2 rounded-lg border p-2">
+      <ul className="space-y-2">{pending.map(invite => <li key={invite.id} className="space-y-2 rounded-xl border p-3">
         <p className="break-all text-sm">{invite.email} · {t(`family.roles.${invite.role}`)}</p>
         <Input aria-label={t('family.codeFor', { email: invite.email })} readOnly value={`${id}/${invite.id}`}
           onFocus={event => event.currentTarget.select()} />
-        <Button type="button" variant="ghost" disabled={action.busy} className="h-11"
+        <Button type="button" variant="ghost" disabled={action.busy} className="h-11 rounded-xl"
           onClick={() => void action.run(() => repository.revokeInvite(id, invite.id), 'family.saved')}>{t('family.revoke')}</Button>
       </li>)}</ul>}
     <FamilyNotice action={action} />
