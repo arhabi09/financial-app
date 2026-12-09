@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useStore } from '@/data/StoreProvider'
 import { Outlet, useMatches } from 'react-router'
+import { RecurringRunner } from '@/features/recurring/RecurringRunner'
 import { AppNav } from './AppNav'
 
 export function AppLayout() {
@@ -25,6 +26,7 @@ export function AppLayout() {
           <Outlet />
         </div>
       </main>
+      <RecurringRunner />
       <AppNav hideOnMobile={hideMobileNav} />
     </div>
   )

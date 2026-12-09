@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Check, ChevronDown, CircleAlert, Landmark, NotebookPen, Tag, Wallet } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, ChevronDown, CircleAlert, Landmark, NotebookPen, Repeat, Tag, Wallet } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -14,12 +14,18 @@ import { Label } from '@/components/ui/label'
 import { getCategoryName } from '@/data/categoryName'
 import { useStore } from '@/data/StoreProvider'
 import type { LedgerChange, RejectedLedgerChange } from '@/data/store'
-import type { Transaction, TransactionType } from '@/data/types'
+import type { RecurringDue, RecurringFrequency, RecurringMode, RecurringRule, Transaction, TransactionType } from '@/data/types'
 import { formatDate, localToday } from '@/lib/date'
 import { entryIcons } from '@/lib/entryIcons'
 import { RupiahInput } from '@/components/ui/rupiah-input'
 import { cn } from '@/lib/utils'
 import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
+import { ScheduleFields } from '@/features/recurring/RecurringPages'
+import { ruleFromTransaction, type Reminder } from '@/features/recurring/scheduleForm'
+import { ruleName } from '@/features/recurring/recurringText'
+import { requestReminderPermission } from '@/features/recurring/reminders'
+import { transactionFor } from '@/features/recurring/schedule'
+import { useRecurringData } from '@/features/recurring/useRecurring'
 import { ReceiptCapture } from './ReceiptCapture'
 import { checkBalances, removeTransaction, transactionChange } from './ledger'
 import { transactionSelectClass, transactionTypes } from './transactionFields'
@@ -87,10 +93,12 @@ function DeleteTransactionButton({ transfer, saving, onDelete }: {
   </AlertDialog>
 }
 
-function TransactionEditor({ data, item, recovery }: {
+function TransactionEditor({ data, item, recovery, due }: {
   data: TransactionData
   item?: Transaction
   recovery?: RejectedLedgerChange
+  /** A recurring occurrence being confirmed, with the rule it comes from. */
+  due?: { entry: RecurringDue; rule: RecurringRule }
 }) {
   const { t, i18n } = useTranslation()
   const { user } = useAuth()
@@ -98,7 +106,7 @@ function TransactionEditor({ data, item, recovery }: {
   const store = useStore()
   const navigate = useNavigate()
   const proposed = recovery?.change.put.find(entry => !entry.linkedTransferId)
-  const initial = proposed ?? item
+  const initial = proposed ?? item ?? (due && transactionFor(due.rule, due.entry, ''))
   const [type, setType] = useState<TransactionType>(initial?.type ?? 'expense')
   const [amount, setAmount] = useState(initial ? formatRupiahInput(initial.amount) : '')
   const [walletId, setWalletId] = useState(initial?.walletId ?? readRecent(uid, type).walletId ?? '')
@@ -114,6 +122,12 @@ function TransactionEditor({ data, item, recovery }: {
   const [error, setError] = useState('')
   const [invalidAmount, setInvalidAmount] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [repeat, setRepeat] = useState(false)
+  const [schedule, setSchedule] = useState({
+    frequency: 'monthly' as RecurringFrequency, interval: 1, mode: 'confirm' as RecurringMode,
+    reminder: '1' as Reminder,
+  })
+  const canRepeat = !item && !recovery && !due
   const busy = useRef(false)
   const openingVersion = useRef(item?.updatedAt)
   const openingFeeVersion = useRef(linkedFee?.updatedAt)
@@ -136,7 +150,7 @@ function TransactionEditor({ data, item, recovery }: {
     setInvalidAmount(false)
   }
 
-  async function commit(change: LedgerChange, saved?: Transaction) {
+  async function commit(change: LedgerChange, saved?: Transaction, after?: () => Promise<void>) {
     if (busy.current) return
     if (item && (item.updatedAt !== openingVersion.current || linkedFee?.updatedAt !== openingFeeVersion.current)) {
       setError(t('transactions.changed'))
@@ -158,6 +172,7 @@ function TransactionEditor({ data, item, recovery }: {
       await store.transactions.commit(data.revision, change)
       if (saved) writeRecent(uid, saved)
       if (recovery) store.transactions.dismissRejected(recovery.id)
+      await after?.()
       navigate('/transactions', { replace: true, state: saved ? { month: saved.date.slice(0, 7), savedId: saved.id } : undefined })
     } catch {
       setError(t('manage.writeFailed'))
@@ -180,13 +195,23 @@ function TransactionEditor({ data, item, recovery }: {
     if (type === 'transfer' && !selectedTarget) return setError(t('transactions.chooseTarget'))
     if (type !== 'transfer' && !selectedCategory) return setError(t('transactions.chooseCategory'))
     const timestamp = transactionTimestamp()
+    const ruleId = repeat && canRepeat ? crypto.randomUUID() : undefined
+    const recurringId = ruleId ?? due?.rule.id ?? item?.recurringId
     const record: Transaction = {
-      id: item?.id ?? crypto.randomUUID(),
+      id: item?.id ?? due?.entry.id ?? crypto.randomUUID(),
       type, amount: numeric, walletId: selectedWallet,
       ...(type === 'transfer' ? { toWalletId: selectedTarget } : { categoryId: selectedCategory?.id }),
-      date, note: note.trim(), createdAt: item?.createdAt ?? timestamp, updatedAt: timestamp,
+      date, note: note.trim(), ...(recurringId && { recurringId }),
+      createdAt: item?.createdAt ?? timestamp, updatedAt: timestamp,
     }
-    void commit(transactionChange(record, feeAmount, data.items), record)
+    void commit(transactionChange(record, feeAmount, data.items), record, async () => {
+      if (due) await store.recurringDue.remove(due.entry.id)
+      if (ruleId) {
+        const rule = ruleFromTransaction(record, schedule, ruleId)
+        await store.recurring.create(rule)
+        if (rule.remindDaysBefore !== undefined) void requestReminderPermission()
+      }
+    })
   }
 
   if (item?.balanceAdjustment) return <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
@@ -202,7 +227,7 @@ function TransactionEditor({ data, item, recovery }: {
     {sourceWallets.length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm">
       {t('transactions.noWallet')} <Link to="/more/wallets" className="font-semibold underline">{t('manage.title.wallets')}</Link>
     </p>}
-    {!item && !recovery && <ReceiptCapture categories={data.categories} wallets={data.wallets} transactions={data.items}
+    {!item && !recovery && !due && <ReceiptCapture categories={data.categories} wallets={data.wallets} transactions={data.items}
       onApply={(draft, receiptType) => {
       setType(receiptType)
       if (draft.walletId) setWalletId(draft.walletId)
@@ -214,6 +239,10 @@ function TransactionEditor({ data, item, recovery }: {
       setInvalidAmount(false)
       setError('')
     }} />}
+    {due && <p role="status" className="flex items-center gap-2.5 rounded-xl bg-primary-soft px-3.5 py-3 text-sm">
+      <Repeat size={17} className="shrink-0 text-primary-ink" aria-hidden="true" />
+      {t('recurring.confirming', { name: ruleName(due.rule, data.wallets, data.categories, t) })}
+    </p>}
     <form onSubmit={submit} className="flex min-w-0 flex-1 flex-col gap-4">
       <fieldset>
         <legend className="sr-only">{t('manage.type')}</legend>
@@ -309,6 +338,19 @@ function TransactionEditor({ data, item, recovery }: {
           <Input id="tx-note" value={note} maxLength={500} className={fieldClass} onChange={event => setNote(event.target.value)} />
         </div>
       </div>
+      {canRepeat && <div className="space-y-3 rounded-xl border border-border bg-card p-3.5">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3">
+          <Repeat size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="min-w-0 flex-1 text-sm font-semibold">{t('recurring.repeat')}</span>
+          <input type="checkbox" role="switch" className="size-5 accent-primary" checked={repeat}
+            onChange={event => setRepeat(event.target.checked)} />
+        </label>
+        {repeat && <ScheduleFields compact {...schedule} onChange={patch => setSchedule(current => ({ ...current, ...patch }))} />}
+      </div>}
+      {item && !item.balanceAdjustment && <Link className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-primary-ink underline"
+        to={item.recurringId ? `/more/recurring/${encodeURIComponent(item.recurringId)}` : `/more/recurring/new?from=${encodeURIComponent(item.id)}`}>
+        <Repeat size={16} aria-hidden="true" />{t(item.recurringId ? 'recurring.viewSchedule' : 'recurring.makeRecurring')}
+      </Link>}
       {error && !invalidAmount && <ValidationMessage>{error}</ValidationMessage>}
       <div className="mt-auto flex flex-col gap-2 pt-3">
         <Button type="submit" disabled={saving || !sourceWallets.length} className="h-[3.25rem] w-full rounded-[1rem] font-semibold">
@@ -324,8 +366,15 @@ function TransactionEditor({ data, item, recovery }: {
 export function AddTransactionPage() {
   const { t } = useTranslation()
   const { id } = useParams()
-  const recovery = useLocation().state?.recovery as RejectedLedgerChange | undefined
+  const state = useLocation().state as { recovery?: RejectedLedgerChange; due?: RecurringDue } | null
+  const recovery = state?.recovery
   const { data, failed, retry } = useTransactionData()
+  const recurring = useRecurringData().data
+  const dueRule = state?.due && recurring?.rules.find(rule => rule.id === state.due!.ruleId)
+  // The occurrence may have been handled on another device since the list was shown.
+  const dueEntry = state?.due && recurring?.dues.find(entry => entry.id === state.due!.id)
+  const due = !id && dueEntry && dueRule ? { entry: dueEntry, rule: dueRule } : undefined
+  const waitingForDue = Boolean(state?.due && !recurring)
   const item = data?.items.find(entry => entry.id === id && !entry.linkedTransferId)
 
   return <section className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-lg flex-col gap-4 px-5 pt-3 pb-5 md:min-h-0 md:px-0">
@@ -336,8 +385,8 @@ export function AddTransactionPage() {
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t(item?.balanceAdjustment ? 'transactions.types.adjustment' : id ? 'transactions.edit' : 'page.addTransaction')}</h1>
       {!id && <p className="text-sm text-muted-foreground">{t('transactions.editorDescription')}</p>}
     </header>
-    {!data || failed ? <TransactionLoadState failed={failed} retry={retry} /> :
+    {!data || failed || waitingForDue ? <TransactionLoadState failed={failed} retry={retry} /> :
       id && !item ? <p role="status" className="rounded-xl border p-4">{t('transactions.missing')}</p> :
-        <TransactionEditor key={recovery?.id ?? id ?? 'new'} data={data} item={item} recovery={recovery} />}
+        <TransactionEditor key={recovery?.id ?? id ?? due?.entry.id ?? 'new'} data={data} item={item} recovery={recovery} due={due} />}
   </section>
 }

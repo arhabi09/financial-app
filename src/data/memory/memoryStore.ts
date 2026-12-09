@@ -152,6 +152,8 @@ export function createMemoryStore(opts: { pending?: boolean } = {}): DataStore {
       transactions.applyAppend(revision, [adjustment], () => {}, 'reconcile-stale')
     },
     budgets: createCollection(),
+    recurring: createCollection(),
+    recurringDue: createCollection(),
     profile,
     async seedDefaults() {
       // Synchronous check-and-set: concurrent calls cannot both seed.

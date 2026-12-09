@@ -21,7 +21,7 @@ import { DEFAULT_PROFILE, LEDGER_REVISION_ID, type CollectionRepo, type DataStor
 import type { Transaction, UserProfile } from '../types'
 import { createLedgerJournal } from './ledgerJournal'
 
-const COLLECTIONS = ['wallets', 'categories', 'transactions', 'budgets'] as const
+const COLLECTIONS = ['wallets', 'categories', 'transactions', 'budgets', 'recurring', 'recurringDue'] as const
 
 type ErrorSink = (error: Error) => void
 
@@ -233,6 +233,8 @@ export function createFirestoreStore(db: Firestore, uid: string): DataStore {
         { id: adjustment.walletId, openingBalance })
     },
     budgets: createCollectionRepo(db, `${base}/budgets`, onError),
+    recurring: createCollectionRepo(db, `${base}/recurring`, onError),
+    recurringDue: createCollectionRepo(db, `${base}/recurringDue`, onError),
     profile: createProfileRepo(profileRef, onError),
 
     // Needs the server (transactions do not run offline); called right after sign-in.

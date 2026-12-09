@@ -1,4 +1,4 @@
-import type { BalanceAdjustment, Budget, Category, Transaction, UserProfile, Wallet } from './types'
+import type { BalanceAdjustment, Budget, Category, RecurringDue, RecurringRule, Transaction, UserProfile, Wallet } from './types'
 
 export type Unsubscribe = () => void
 
@@ -63,6 +63,8 @@ export interface DataStore {
   /** Save a reconciliation against the ledger and opening balance shown to the user. */
   reconcileWallet(expectedRevision: string | null, openingBalance: number, adjustment: BalanceAdjustment): Promise<void>
   budgets: CollectionRepo<Budget>
+  recurring: CollectionRepo<RecurringRule>
+  recurringDue: CollectionRepo<RecurringDue>
   profile: ProfileRepo
   /** Creates the default categories once per user; safe to call repeatedly and concurrently. */
   seedDefaults(): Promise<void>

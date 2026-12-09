@@ -49,6 +49,8 @@ export interface Transaction {
   categoryId?: string
   /** On an admin-fee expense: the transfer it belongs to. */
   linkedTransferId?: string
+  /** The recurring schedule that created this transaction. */
+  recurringId?: string
   date: IsoDate
   note: string
   createdAt: IsoDateTime
@@ -74,6 +76,49 @@ export interface Budget {
   startDate?: IsoDate
   endDate?: IsoDate
   archived: boolean
+  createdAt: IsoDateTime
+}
+
+export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly'
+export type RecurringMode = 'confirm' | 'auto'
+
+/**
+ * A transaction repeated on a schedule anchored to `startDate`: weekly on its weekday, monthly on
+ * its day of the month (moved to the last day of shorter months), yearly on its date.
+ */
+export interface RecurringRule {
+  id: string
+  type: TransactionType
+  amount: Rupiah
+  walletId: string
+  toWalletId?: string
+  categoryId?: string
+  note: string
+  frequency: RecurringFrequency
+  /** Every N periods, 1–12. */
+  interval: number
+  startDate: IsoDate
+  endDate?: IsoDate
+  /** Stop after this many occurrences. */
+  maxCount?: number
+  mode: RecurringMode
+  /** Days before the due date to remind: 0, 1 or 3. Absent for no reminder. */
+  remindDaysBefore?: number
+  /** Occurrences up to and including this date have been generated. */
+  checkedThrough?: IsoDate
+  generatedCount: number
+  paused: boolean
+  createdAt: IsoDateTime
+  updatedAt: IsoDateTime
+}
+
+/** A generated occurrence waiting to become a transaction. Its id is also the transaction's id. */
+export interface RecurringDue {
+  id: string
+  ruleId: string
+  date: IsoDate
+  /** An automatic occurrence that could not be recorded and needs the user. */
+  needsReview?: true
   createdAt: IsoDateTime
 }
 

@@ -1,5 +1,5 @@
 import {
-  ChevronRight, FileSpreadsheet, Globe, LogOut, Monitor, Moon, Sun, Tags, UserRound, Users, Wallet,
+  ChevronRight, FileSpreadsheet, Globe, LogOut, Monitor, Moon, Repeat, Sun, Tags, UserRound, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import { Link } from 'react-router'
@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useStore } from '@/data/StoreProvider'
 import type { Theme } from '@/data/types'
+import { ReminderSettings } from '@/features/recurring/ReminderSettings'
 import { useSettings } from '@/features/settings/useSettings'
 import { authErrorKey, googleWasCancelled } from '@/features/auth/authErrors'
 import type { Language } from '@/i18n'
@@ -40,6 +41,7 @@ const THEME_OPTIONS: Array<{ value: Theme; labelKey: string; icon: LucideIcon }>
 const FINANCE_LINKS = [
   ['/more/wallets', 'manage.title.wallets', 'settings.walletHint', Wallet, 'bg-primary-soft text-primary-ink'],
   ['/more/categories', 'manage.title.categories', 'settings.categoryHint', Tags, 'bg-expense-soft text-expense-ink'],
+  ['/more/recurring', 'recurring.title', 'recurring.hint', Repeat, 'bg-income-soft text-income-ink'],
   ['/family', 'family.title', 'settings.familyHint', Users, 'bg-lavender-soft text-lavender-ink'],
 ] as const
 
@@ -216,6 +218,7 @@ export function MorePage() {
           onChange={setLanguage}
         />
       </section>
+      <ReminderSettings />
       <AccountSection />
     </section>
   )

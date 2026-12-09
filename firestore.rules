@@ -48,6 +48,7 @@ service cloud.firestore {
         && d.createdAt is string && d.updatedAt is string
         && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && (!('linkedTransferId' in d) || (d.type == 'expense' && d.linkedTransferId is string))
+        && (!('recurringId' in d) || d.recurringId is string)
         && validTransactionDetails(d);
     }
 
@@ -106,6 +107,31 @@ service cloud.firestore {
               || (d.period == 'weekly' && d.startDay >= 0 && d.startDay <= 6)));
     }
 
+    function validRecurring(d) {
+      return isNonNegativeInt(d.amount) && d.amount > 0 && d.amount <= 9007199254740991
+        && d.walletId is string && d.note is string && d.note.size() <= 500
+        && d.frequency in ['daily', 'weekly', 'monthly', 'yearly']
+        && d.interval is int && d.interval >= 1 && d.interval <= 12
+        && d.mode in ['confirm', 'auto'] && d.paused is bool
+        && isNonNegativeInt(d.generatedCount)
+        && validCalendarDate(d.startDate)
+        && (!('endDate' in d) || (validCalendarDate(d.endDate) && d.endDate >= d.startDate))
+        && (!('maxCount' in d) || (d.maxCount is int && d.maxCount >= 1 && d.maxCount <= 1000))
+        && optionalIn(d, 'remindDaysBefore', [0, 1, 3])
+        && (!('checkedThrough' in d) || validCalendarDate(d.checkedThrough))
+        && d.createdAt is string && d.updatedAt is string
+        && (d.type == 'transfer'
+          ? d.toWalletId is string && d.toWalletId != d.walletId && !('categoryId' in d)
+          : d.type in ['income', 'expense'] && d.categoryId is string && !('toWalletId' in d));
+    }
+
+    function validRecurringDue(id, d) {
+      return d.keys().hasOnly(['ruleId', 'date', 'needsReview', 'createdAt'])
+        && d.ruleId is string && id.matches('^rec-' + d.ruleId + '-.*$')
+        && validCalendarDate(d.date) && d.createdAt is string
+        && optionalIn(d, 'needsReview', [true]);
+    }
+
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && validProfile(request.resource.data);
@@ -152,6 +178,14 @@ service cloud.firestore {
       match /budgets/{id} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validBudget(request.resource.data);
+      }
+      match /recurring/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validRecurring(request.resource.data);
+      }
+      match /recurringDue/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validRecurringDue(id, request.resource.data);
       }
     }
     function familyPath(id) {
