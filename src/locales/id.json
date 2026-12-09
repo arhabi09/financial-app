@@ -183,6 +183,9 @@
     "manualAmount": "Isi nominal struk",
     "pickAmount": "Nominal di struk kurang jelas. Pilih yang sesuai:",
     "pickAmountOption": "Pakai {{amount}}",
+    "showText": "Lihat teks hasil scan",
+    "copyText": "Salin teks",
+    "textCopied": "Teks disalin",
     "notDetected": "Isi manual",
     "apply": "Isi dari struk",
     "applied": "Draf diisi dari foto. Cek detailnya sebelum simpan."
