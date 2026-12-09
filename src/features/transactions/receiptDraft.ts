@@ -10,6 +10,8 @@ export interface ReceiptDraft {
   amountCandidates?: number[]
   date?: string
   merchant?: string
+  /** Names of the goods or dishes listed on the receipt, in printed order. */
+  items?: string[]
   categoryId?: string
   /** How the receipt says it was paid. */
   payment?: ReceiptPayment
@@ -506,6 +508,76 @@ function receiptCategory(lines: string[], merchant: string | undefined, brandHin
   if (aliases.length === 1) return aliases[0].id
 }
 
+// The section of a receipt that lists goods ends where its totals begin.
+const itemsEnd = /^(?:sub ?total|total|grand total|harga jual|jumlah (?:bayar|tagihan|item)|item\(?s\)?\s*:|qty\(?s\)?\s*:)/i
+const notItem = new RegExp('\\b(?:' + [
+  'total', 'sub ?total', 'ppn', 'pb1', 'pajak', 'tax', 'vat', 'service', 'svc', 'biaya', 'ongkos', 'ongkir', 'diskon', 'disc(?:ount)?',
+  'potongan', 'hemat', 'voucher', 'promo', 'offer', 'nett?', 'tunai', 'cash', 'kembali(?:an)?', 'change', 'debit', 'kredit', 'credit',
+  'go-?pay', 'ovo', 'dana', 'shopee ?pay', 'qris', 'linkaja', '(?:di)?bayar', 'nominal', 'admin', 'saldo', 'harga', 'tarif', 'npwp',
+  'jl', 'jalan', 'gedung', 'ruko', 'lantai', 'lt', 'kav', 'blok', 'rt', 'rw', 'kel', 'kec', 'kota', 'kab',
+  'merchant', 'pedagang', 'penerima', 'tujuan', 'lokasi', 'telp?', 'phone', 'hp', 'wa', 'kasir', 'bon', 'meja', 'pax', 'durasi', 'volume', 'invoice', 'tgl', 'tanggal', 'waktu', 'no',
+].join('|') + ')\\b', 'i')
+const productLabel = /^(?:nama (?:produk|barang|item)|produk|barang)\s*[:=]\s*(.+)$/i
+// A price printed with thousands separators, which OCR may read with letters for zeros.
+const linePrice = /(?:^|\s)(?:rp\.?\s*)?\d{1,3}(?:[.,][\doOeEaQD@]{3})+(?:[.,]0{2})?$/i
+// "1 X 84.000", which marks an item line even when OCR cut or moved its price.
+const quantityPrice = /(?:^|\s)\d{1,3}\s*[x×]\s*(?:rp\.?\s*)?\d/i
+// A word of three letters or more, so a product code such as "GG074" does not count as a name.
+const wordy = /(?:^|[^a-z0-9])[a-z]{3,}(?=[^a-z0-9]|$)/i
+
+/** What is left of an item line once its quantity and prices are removed. */
+function itemName(line: string) {
+  let name = line.replace(/^\d{1,2}\s*[x×]?\s+(?=[a-z])/i, '').replace(/\s+\d{1,3}\s*[x×]\s*(?:rp\.?\s*)?\d.*$/i, '')
+  while (linePrice.test(name)) name = name.replace(linePrice, '')
+  name = name.replace(/\s+(?:@\s*)?\d{1,3}\s*[x×@]?$/i, '').replace(/\s+[x×@]$/i, '')
+  return name.replace(/^[\s*:=#-]+|[\s*:=#-]+$/g, '')
+}
+
+const priced = (line: string) => linePrice.test(line) || quantityPrice.test(line)
+
+/** The name printed above a barcode and price line, skipping prices OCR split onto lines of their own. */
+function nameAbove(section: string[], index: number, previous: number) {
+  const above: string[] = []
+  for (let at = index - 1; at > previous && above.length < 2; at--) {
+    const line = section[at]
+    if (!wordy.test(line) && linePrice.test(line)) continue
+    above.unshift(line)
+  }
+  const found = above.find(line => wordy.test(line) && !notItem.test(line) && !priced(line))
+  return found ? itemName(found) : ''
+}
+
+/** Goods listed above the totals: a priced line, or the name printed just above its barcode and price. */
+function receiptItems(lines: string[]) {
+  const items: string[] = []
+  const end = lines.findIndex(line => itemsEnd.test(line))
+  const section = end < 0 ? lines : lines.slice(0, end)
+  let previous = -1
+  for (const [index, line] of section.entries()) {
+    const labelled = productLabel.exec(line)
+    if (labelled) {
+      items.push(labelled[1].trim())
+      continue
+    }
+    if (!priced(line) || notItem.test(line) || /-\s*(?:rp\.?\s*)?\d[\d.,]*$/i.test(line) || parseDate(line)) continue
+    let name = itemName(line)
+    // A bare amount is not an item; a barcode and quantity line takes its name from above.
+    if (!name) continue
+    if (!wordy.test(name)) name = nameAbove(section, index, previous)
+    previous = index
+    if (wordy.test(name)) items.push(name)
+  }
+  const seen = new Set<string>()
+  return items.filter(item => !seen.has(item.toLowerCase()) && Boolean(seen.add(item.toLowerCase()))).slice(0, 20)
+}
+
+/** The note for a scanned receipt: the shop, then what was bought. */
+export function receiptNote({ merchant, items = [] }: Pick<ReceiptDraft, 'merchant' | 'items'>, more: (count: number) => string) {
+  const shown = items.slice(0, 8).join(', ') + (items.length > 8 ? ', ' + more(items.length - 8) : '')
+  const note = merchant && shown ? `${merchant}: ${shown}` : merchant ?? shown
+  return note.slice(0, 500)
+}
+
 export function readReceiptDraft(text: string, categories: Category[]): ReceiptDraft {
   const lines = text.slice(0, 40_000).normalize('NFKC').split(/\r?\n/)
     .map(line => line.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 300)
@@ -546,12 +618,14 @@ export function readReceiptDraft(text: string, categories: Category[]): ReceiptD
   const brand = needsTransactionType ? undefined : findBrand(lines)
   const merchant = needsTransactionType ? undefined : receiptMerchant(lines, brand, /\b(?:mufg|danamon)\b/i.test(text))
   const categoryId = needsTransactionType ? undefined : receiptCategory(lines, merchant, brand?.hint, categories)
+  const items = needsTransactionType ? [] : receiptItems(lines)
   const fee = needsTransactionType ? labeledAmounts(lines, [/^(?:biaya (?:admin|transfer)|administration fee|transfer fee)\b/i]) : []
   return {
     ...(amount !== undefined && { amount }),
     ...(candidates && { amountCandidates: candidates }),
     ...(date !== undefined && { date }),
     ...(merchant !== undefined && { merchant }),
+    ...(items.length > 0 && { items }),
     ...(categoryId !== undefined && { categoryId }),
     // "Dana" can be a fragment of a Danamon watermark rather than the DANA wallet.
     ...(tender.payment !== undefined && !(tender.payment === 'dana' && /danamon/i.test(text)) && { payment: tender.payment }),

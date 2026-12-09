@@ -34,6 +34,7 @@ const mrDiyClean = [
 test('reads a clean MR.DIY receipt with a tax-inclusive total and e-wallet payment', () => {
   expect(read(mrDiyClean)).toEqual({
     amount: 120000, date: '2026-12-09', merchant: 'MR.DIY', categoryId: 'default-shopping', payment: 'gopay',
+    items: ['WIPER BLADE SET -22/16 T536', 'ABC ALK LR 06 4B AA 1.5V'],
   })
 })
 
@@ -49,39 +50,39 @@ test.each<[string, string[], Record<string, unknown>]>([
     'Bon 2F3A-4 Kasir : KASIR', 'SARI ROTI TAWAR 1 17,500 17,500', 'INDOMILK UHT 1L 2 19,900 39,800',
     'HARGA JUAL : 57,300', 'TOTAL : 57,300', 'TUNAI : 100,000', 'KEMBALI : 42,700', 'PPN : ( 5,162)',
     'Tgl. 09-12-2026 07:45:12 V.2024.11.0', 'LAYANAN KONSUMEN INDOMARET', 'SMS/WA : 0815 2770 0000',
-  ], { amount: 57300, date: '2026-12-09', merchant: 'Indomaret', categoryId: 'default-shopping', payment: 'cash' }],
+  ], { amount: 57300, date: '2026-12-09', merchant: 'Indomaret', items: ['SARI ROTI TAWAR', 'INDOMILK UHT 1L'], categoryId: 'default-shopping', payment: 'cash' }],
   ['Alfamart', [
     'ALFAMART', 'PT. SUMBER ALFARIA TRIJAYA, TBK', 'ALFA TOWER LT.12, ALAM SUTERA', 'NPWP : 01.336.238.9-054.000',
     'Bon 1J72-311-125 Kasir : KASIR', 'AQUA 600ML 2 3,500 7,000', 'CHITATO 68G 1 11,900 11,900',
     'Total Item 2 18,900', 'Tunai 20,000', 'Kembalian 1,100', 'Tgl. 09-12-2026 08:12:33 V.2024.10.1',
-  ], { amount: 18900, date: '2026-12-09', merchant: 'Alfamart', categoryId: 'default-shopping', payment: 'cash' }],
+  ], { amount: 18900, date: '2026-12-09', merchant: 'Alfamart', items: ['AQUA 600ML', 'CHITATO 68G'], categoryId: 'default-shopping', payment: 'cash' }],
   ['Starbucks', [
     'STARBUCKS', 'Senayan City', 'Chk 4821 09/12/2026 15:02', '1 Caffe Latte Grande 58.000',
     'Subtotal 58.000', 'Total 58.000', 'Gopay 58.000', 'Change Due 0', 'PB1 included 5.273',
-  ], { amount: 58000, date: '2026-12-09', merchant: 'Starbucks', categoryId: 'default-food', payment: 'gopay' }],
+  ], { amount: 58000, date: '2026-12-09', merchant: 'Starbucks', items: ['Caffe Latte Grande'], categoryId: 'default-food', payment: 'gopay' }],
   ['KFC', [
     'KFC', 'FASTFOOD INDONESIA TBK', 'KFC SERPONG', '09/12/26 12:31 TRX#0045', '1 PANAS 1 SPICY 42.727',
     '1 MOCCA FLOAT 13.636', 'SUB TOTAL 56.363', 'PB1 10% 5.637', 'TOTAL 62.000', 'CASH 100.000', 'CHANGE 38.000',
-  ], { amount: 62000, date: '2026-12-09', merchant: 'KFC', categoryId: 'default-food', payment: 'cash' }],
+  ], { amount: 62000, date: '2026-12-09', merchant: 'KFC', items: ['PANAS 1 SPICY', 'MOCCA FLOAT'], categoryId: 'default-food', payment: 'cash' }],
   ['SPBU Pertamina', [
     'PERTAMINA', 'SPBU 34.153.12', 'JL. RAYA SERPONG KM 7', 'Shift: 2 No. Trans: 812345',
     'Waktu: 09/12/2026 17:45:20', 'Pulau/Pompa: 3', 'Nama Produk: PERTALITE', 'Harga/Liter: Rp. 10.000',
     'Volume: (L) 15.00', 'Total Harga: Rp. 150.000', 'Operator: OPERATOR', 'CASH', 'Rp. 150.000',
-  ], { amount: 150000, date: '2026-12-09', merchant: 'Pertamina', categoryId: 'default-transport', payment: 'cash' }],
+  ], { amount: 150000, date: '2026-12-09', merchant: 'Pertamina', items: ['PERTALITE'], categoryId: 'default-transport', payment: 'cash' }],
   ['restaurant with service and PB1', [
     'SOLARIA', 'Mall Alam Sutera', 'Meja 12 Pax 2', '09-12-2026 19:20', 'Nasi Goreng Seafood 1 45.455',
     'Es Teh Manis 2 18.182', 'Subtotal 63.637', 'Service 5% 3.182', 'PB1 10% 6.682', 'Total 73.500',
     'Debit BCA 73.500',
-  ], { amount: 73500, date: '2026-12-09', merchant: 'SOLARIA', categoryId: 'default-food', payment: 'bca' }],
+  ], { amount: 73500, date: '2026-12-09', merchant: 'SOLARIA', items: ['Nasi Goreng Seafood', 'Es Teh Manis'], categoryId: 'default-food', payment: 'bca' }],
   ['Super Indo', [
     'SUPER INDO', 'PT LION SUPER INDO', 'Cabang Gading Serpong', '09/12/2026 10:15 KSR 05',
     'BERAS SLYP 5KG 1 79.900', 'TELUR AYAM 1KG 1 31.500', 'TOTAL BELANJA 111.400', 'DEBIT MANDIRI 111.400',
     'ANDA HEMAT 4.600',
-  ], { amount: 111400, date: '2026-12-09', merchant: 'Super Indo', categoryId: 'default-shopping', payment: 'mandiri' }],
+  ], { amount: 111400, date: '2026-12-09', merchant: 'Super Indo', items: ['BERAS SLYP 5KG', 'TELUR AYAM 1KG'], categoryId: 'default-shopping', payment: 'mandiri' }],
   ['Guardian', [
     'Guardian', 'Living World Alam Sutera', '09/12/2026 16:44', 'BETADINE 15ML 1 24,500', 'PANADOL 10S 1 13,000',
     'TOTAL Rp 37,500', 'OVO Rp 37,500',
-  ], { amount: 37500, date: '2026-12-09', merchant: 'Guardian', categoryId: 'default-health', payment: 'ovo' }],
+  ], { amount: 37500, date: '2026-12-09', merchant: 'Guardian', items: ['BETADINE 15ML', 'PANADOL 10S'], categoryId: 'default-health', payment: 'ovo' }],
   ['GoFood order screenshot', [
     'Pesanan selesai', 'GoFood', 'Ayam Geprek Bensu - Gading Serpong', '09 Des 2026, 12:10', 'Harga 35.000',
     'Biaya pengiriman 9.000', 'Biaya jasa aplikasi 2.000', 'Diskon -10.000', 'Total pembayaran Rp36.000',
@@ -104,11 +105,11 @@ test.each<[string, string[], Record<string, unknown>]>([
   ['Mie Gacoan with QRIS tender', [
     'MIE GACOAN', 'Gading Serpong', 'No. 125 09/12/2026 19:48', 'Mie Hompimpa Lv 1 2 22.000',
     'Es Gobak Sodor 1 9.091', 'Total Item 3', 'Subtotal 31.091', 'PB1 3.109', 'Total 34.200', 'QRIS 34.200',
-  ], { amount: 34200, date: '2026-12-09', merchant: 'Mie Gacoan', categoryId: 'default-food', payment: 'qris' }],
+  ], { amount: 34200, date: '2026-12-09', merchant: 'Mie Gacoan', items: ['Mie Hompimpa Lv 1', 'Es Gobak Sodor'], categoryId: 'default-food', payment: 'qris' }],
   ['Kimia Farma', [
     'KIMIA FARMA', 'Apotek Kimia Farma Serpong', 'Tgl : 09/12/2026', 'PARACETAMOL 500MG 2 5.000 10.000',
     'GRAND TOTAL 10.000', 'TUNAI 10.000',
-  ], { amount: 10000, date: '2026-12-09', merchant: 'Kimia Farma', categoryId: 'default-health', payment: 'cash' }],
+  ], { amount: 10000, date: '2026-12-09', merchant: 'Kimia Farma', items: ['PARACETAMOL 500MG'], categoryId: 'default-health', payment: 'cash' }],
   ['cinema', [
     'CINEMA XXI', 'Living World XXI', '09-12-2026 20:45', 'STUDIO 3 ROW F 2 TIKET', 'TOTAL Rp 100.000', 'DANA Rp 100.000',
   ], { amount: 100000, date: '2026-12-09', merchant: 'Cinema XXI', categoryId: 'default-entertainment', payment: 'dana' }],
@@ -157,6 +158,7 @@ const mrDiyMlKit = [
 test('reads ML Kit text of the MR.DIY photo by checking the total against its included PPN', () => {
   expect(read(mrDiyMlKit)).toEqual({
     amount: 120000, date: '2026-12-09', merchant: 'MR.DIY', categoryId: 'default-shopping', payment: 'gopay',
+    items: ['WIPER BLADE SET -22/ 16 T536', 'ABC ALK LR e6 4B AA 1.5V'],
   })
 })
 
@@ -187,3 +189,24 @@ test.each(['GO MOBILE (E-WALLET) Rp 120.000', 'G0- MCBILE (E-WALLET) Rp 120.000'
   'recognises GoPay when OCR splits or misreads GO-MOBILE: %s',
   line => expect(read(['MR.D.I.Y.', 'Total Incl. PPN Rp 120.000', line])).toMatchObject({ amount: 120000, payment: 'gopay' }),
 )
+
+test('lists goods printed on one line, with the quantity first, or above their barcode and price', () => {
+  expect(read(['TOKO SERBA ADA', '2x Kopi Susu Gula Aren 36.000', 'ROTI COKLAT', '8991002101234 1 X 12.500 12.500',
+    'DISKON MEMBER -2.000', 'TOTAL 46.500']).items).toEqual(['Kopi Susu Gula Aren', 'ROTI COKLAT'])
+  expect(read(['TOKO SERBA ADA', 'Telp 021-5551234', 'Jl. Melati 12.000', 'TOTAL 12.000']).items).toBeUndefined()
+})
+
+test('keeps the goods out of the totals, tender and change below them', () => {
+  expect(read(['WARUNG', 'Teh Botol 5.000', 'Total 5.000', 'Tunai 10.000', 'Kembali 5.000', 'Member Card 1.000']).items)
+    .toEqual(['Teh Botol'])
+})
+
+// ML Kit rows from tilted and perspective photos of the MR.DIY receipt, where prices were cut or split off.
+test.each([
+  ['tilted 4° anticlockwise', ['MR.D.I.Y.', '-INVOICE-', 'WIPER BLADE SET -22/16 T536', 'ADe41AD947 5/50', '9002926 1 X 84.00 84.00e',
+    'ABC ALK LR A6 4B AA 1.5V', 'GGO74- 12/72', '39.00e', '8886022971328 1 X 39.000', 'PERIOD OFFER -3.00e', 'Item(s): 2 Qty(s):2']],
+  ['seen in perspective', ['MR.D.I.Y.', 'INVOICE-', 'WIPER BLADE SET -22/ 16 T536', 'ADe41AD947 5/50', '9002926 1 X 84.00', '84.088',
+    'ABC ALK LR 06 4B AA 1.5V', 'GGO74- 12/72', '8886022971328 1 X 39.000 39.088', 'PERIOD OFFER -3.000', 'Item(s) : 2 Qty(s): 2']],
+])('names both MR.DIY items from a photo %s', (_, lines) => {
+  expect(read(lines).items).toEqual([expect.stringMatching(/^WIPER BLADE SET/), expect.stringMatching(/^ABC ALK LR/)])
+})

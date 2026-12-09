@@ -35,7 +35,7 @@ function mostUsed(ids: (string | undefined)[], allowed: Set<string>) {
 
 /**
  * Category and wallet the user chose for this merchant before. Notes from earlier
- * scans hold the merchant name, so an exact or whole-word match identifies them.
+ * scans start with the merchant name, so an exact or whole-word match identifies them.
  */
 export function suggestFromHistory(merchant: string | undefined, { transactions, categories, wallets }: {
   transactions: Transaction[]
@@ -46,7 +46,8 @@ export function suggestFromHistory(merchant: string | undefined, { transactions,
   if (name.length < 3) return {}
   const past = transactions
     .filter(item => item.type === 'expense' && !item.balanceAdjustment && !item.linkedTransferId &&
-      (' ' + keywords(item.note) + ' ').includes(' ' + name + ' '))
+      // A scanned note reads "Shop: goods", and only the shop part names the merchant.
+      (' ' + keywords(item.note.split(': ')[0]) + ' ').includes(' ' + name + ' '))
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
     .slice(0, 20)
   const categoryIds = new Set(categories.filter(item => item.type === 'expense' && !item.archived).map(item => item.id))

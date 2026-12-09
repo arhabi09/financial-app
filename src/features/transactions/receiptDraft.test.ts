@@ -1,5 +1,5 @@
 import { buildDefaultCategories } from '@/data/defaults'
-import { readReceiptDraft } from './receiptDraft'
+import { readReceiptDraft, receiptNote } from './receiptDraft'
 
 const categories = buildDefaultCategories()
 
@@ -10,7 +10,7 @@ test('chooses the final Indonesian total instead of subtotal, tender or change',
     'Tunai 100.000', 'Kembalian 64.800',
   ].join('\n')
   expect(readReceiptDraft(receipt, categories)).toEqual({
-    amount: 35200, date: '2026-12-09', merchant: 'Kopi Kenangan', categoryId: 'default-food', payment: 'cash',
+    amount: 35200, date: '2026-12-09', merchant: 'Kopi Kenangan', items: ['Es kopi susu'], categoryId: 'default-food', payment: 'cash',
   })
 })
 
@@ -116,4 +116,14 @@ test('accepts a single standalone Rupiah figure for QRIS and ignores standalone 
     .toMatchObject({ amount: 41000, categoryId: 'default-health' })
   expect(readReceiptDraft('QRIS BERHASIL\nRp41.000\nRp42.000', categories).amount).toBeUndefined()
   expect(readReceiptDraft('QRIS BERHASIL\nTotal 41.000\nTotal 42.000\nRp43.000', categories).amount).toBeUndefined()
+})
+
+test('writes the shop and the goods into the note, shortening a long list', () => {
+  const more = (count: number) => `${count} lainnya`
+  expect(receiptNote({ merchant: 'Indomaret', items: ['SARI ROTI TAWAR', 'INDOMILK UHT 1L'] }, more))
+    .toBe('Indomaret: SARI ROTI TAWAR, INDOMILK UHT 1L')
+  expect(receiptNote({ items: ['Teh Botol'] }, more)).toBe('Teh Botol')
+  expect(receiptNote({ merchant: 'PLN' }, more)).toBe('PLN')
+  const many = Array.from({ length: 11 }, (_, index) => `Barang ${index + 1}`)
+  expect(receiptNote({ merchant: 'MR.DIY', items: many }, more)).toBe(`MR.DIY: ${many.slice(0, 8).join(', ')}, 3 lainnya`)
 })

@@ -27,6 +27,7 @@ import { requestReminderPermission } from '@/features/recurring/reminders'
 import { transactionFor } from '@/features/recurring/schedule'
 import { useRecurringData } from '@/features/recurring/useRecurring'
 import { ReceiptCapture } from './ReceiptCapture'
+import { receiptNote } from './receiptDraft'
 import { checkBalances, removeTransaction, transactionChange } from './ledger'
 import { transactionSelectClass, transactionTypes } from './transactionFields'
 import { TransactionLoadState } from './TransactionLoadState'
@@ -235,7 +236,8 @@ function TransactionEditor({ data, item, recovery, due }: {
       setCategoryId(draft.categoryId ?? '')
       if (draft.amount !== undefined) setAmount(formatRupiahInput(draft.amount))
       if (draft.date) setDate(draft.date)
-      if (draft.merchant) setNote(draft.merchant)
+      const scannedNote = receiptNote(draft, count => t('receipt.moreItems', { count }))
+      if (scannedNote) setNote(scannedNote)
       setInvalidAmount(false)
       setError('')
     }} />}
