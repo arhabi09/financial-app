@@ -1,0 +1,96 @@
+# Handoff Kantong
+
+Diperbarui 9 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan rilis. [README](../README.md) berisi cara menjalankan proyek secara lokal. [PRD](superpowers/specs/2026-11-13-famfina-clone-design.md) mencatat rancangan awal dan riwayat pengembangan.
+
+## Titik lanjut
+
+| Bagian | Status saat dicek |
+| --- | --- |
+| GitHub `main` | `5e85119` sudah memuat [PR #12](https://github.com/arhabi09/financial-app/pull/12), perbaikan OCR struk dan bukti pembayaran. |
+| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) masih menyajikan bundle rilis scan struk dari `8bebc86`. Bundle yang disajikan sama dengan yang ada di APK 1.6. |
+| APK pengguna | Versi **1.6**, `versionCode 7`, paket `com.naufal.financialapp`. File berada di `android/app/build/outputs/apk/release/financial-app.apk` pada checkout utama. |
+| Kandidat rilis | Deploy `main` untuk membawa PR #12 ke web dan APK. Jika APK yang dipakai masih 1.6 kode 7, gunakan **1.7** dengan `versionCode 8`. |
+| Checkout | Untuk rilis, mulai dari worktree bersih yang berbasis `origin/main`. |
+
+PR #12 diuji dengan foto asli struk Toko Kopi Tuku. Hasilnya **Rp50.000**, **6 Maret 2024**, **Toko Kopi Tuku**, dan kategori **Makanan & Minuman**. OCR browser juga diuji dengan gambar sintetis bukti bayar QRIS, transfer bank, QRIS pending, minimarket, SPBU, dan token listrik. Tiga kasus pembayaran dan transfer diuji lagi lewat galeri emulator Android. Build web, build debug Android, unit test Android, dan 125 tes aplikasi lulus. Verifikasi berikutnya setelah rilis adalah mencoba galeri dan kamera dengan APK bertanda tangan di HP fisik.
+
+## Yang sudah dikerjakan
+
+| Area | Hasil |
+| --- | --- |
+| Fondasi | React 19, TypeScript, Vite, Tailwind, Capacitor Android, Firebase Auth dan Firestore. UI Bahasa Indonesia dan Inggris, dengan format Rupiah. |
+| Transaksi pribadi | Pemasukan, pengeluaran, dan transfer antardompet, termasuk biaya admin. Ada dompet, kategori, pencarian, filter, validasi saldo, serta antrean sinkronisasi untuk pencatatan pribadi. |
+| Anggaran dan Ringkasan | Anggaran mingguan, bulanan, atau tanggal khusus. Ringkasan bulanan dan tahunan dengan detail Saldo Akhir, Pemasukan, dan Pengeluaran. |
+| Akun dan keluarga | Daftar dan masuk via email/password, Google Sign-In dan tautkan akun Google. Dompet Keluarga punya beberapa sumber dana serta akses berbasis peran. |
+| Migrasi dan saldo | Impor XLSX rekap Famfina dengan pratinjau dan deteksi duplikat. Rekonsiliasi saldo mencatat selisih sebagai penyesuaian yang memengaruhi saldo dompet dan riwayat. |
+| Tampilan | Desain Kantong mobile-first, tema terang/gelap/sistem, navigasi bawah di ponsel dan sidebar di desktop. |
+| Scan struk | Kamera dan galeri, Google ML Kit lokal di Android, Tesseract lokal dengan aset dari Hosting di web. Draf bisa diisi dari total, tanggal, merchant, dan saran kategori. PR #12 menambah input nominal manual saat OCR kurang jelas, pemisahan nominal dan biaya transfer, serta penanganan pembayaran pending/gagal. |
+
+Mulai dari `src/app/router.tsx` untuk navigasi dan `src/features/` untuk fitur. Alur scan ada di `src/features/transactions/ReceiptCapture.tsx`, parsing nominal dan kategori di `receiptDraft.ts`, OCR web di `receiptOcr.ts`, serta plugin Android di `android/app/src/main/java/com/naufal/financialapp/ReceiptScannerPlugin.java`. Aturan akses dan indeks ada di `firestore.rules` dan `firestore.indexes.json`.
+
+## Siapkan worktree rilis
+
+Jalankan dari checkout utama. Contoh ini menggunakan versi 1.7. Sesuaikan nama branch dan folder dengan versi yang akan dirilis.
+
+```bash
+git fetch origin main
+git worktree add -b codex/android-v1.7 "$HOME/.codex/worktrees/android-v1.7/financial-apps" origin/main
+cd "$HOME/.codex/worktrees/android-v1.7/financial-apps"
+git status -sb
+git log -1 --oneline
+nvm use
+npm ci
+```
+
+- Gunakan Node sesuai `.nvmrc` dan JDK 21. Untuk Android, siapkan SDK Platform 36, Build Tools 35.0.0, dan Platform Tools.
+- Letakkan `.env.local` produksi untuk project `financial-app-61bf2` di root worktree dan `google-services.json` untuk paket `com.naufal.financialapp` di `android/app/`. Ambil dari worktree rilis terakhir yang sudah terverifikasi atau dari Firebase Console. Kedua file diabaikan Git.
+- Siapkan `release.p12` dan `release.password` di `~/.config/financial-app/android/`, atau arahkan `FINANCIAL_APP_SIGNING_DIR` ke lokasi keduanya. Pakai alias `financial-app` dan sertifikat rilis yang sama dengan APK sebelumnya. Simpan keystore dan password di luar repo.
+- Jalankan `npx --no-install firebase login:list` untuk memeriksa akun CLI. Gunakan `npx --no-install firebase login` jika belum terautentikasi. `npm run dev` memakai project emulator `demo-financial-app` untuk tes data lokal.
+
+## Deploy web
+
+Jalankan setelah fitur masuk ke `main`.
+
+```bash
+npm test
+npm run build -- --mode production
+rg -l 'financial-app-61bf2' dist/assets -g '*.js'
+npx --no-install firebase deploy --only hosting --project financial-app-61bf2 --non-interactive
+```
+
+Cek juga bahwa `rg -l 'demo-financial-app' dist/assets -g '*.js'` tidak menghasilkan kecocokan. Jika `firestore.rules` atau `firestore.indexes.json` berubah sejak rilis sebelumnya, jalankan tes emulator dan deploy perubahan Firestore sebelum web yang bergantung padanya.
+
+```bash
+npm run test:emulator
+npx --no-install firebase deploy --only firestore:rules,firestore:indexes --project financial-app-61bf2 --non-interactive
+```
+
+PR #12 hanya mengubah aplikasi. Untuk rilis perbaikan itu, cukup deploy Hosting. Setelah deploy, bandingkan nama file JS di `dist/index.html` dengan HTML dari URL live. Buka **Tambah transaksi → Pilih dari galeri** dan cek hasil OCR dengan data uji.
+
+```bash
+curl --fail --silent --show-error https://financial-app-61bf2.web.app/transactions/new
+```
+
+## Build dan update APK
+
+1. Periksa APK yang dipakai pengguna. Dalam `android/app/build.gradle`, naikkan `versionCode` dari APK sebelumnya dan tentukan `versionName`. Bandingkan nilai di `main` dengan APK yang benar-benar dipakai. Beberapa rilis sebelumnya memakai nomor versi yang hanya dicatat di worktree rilis lokal. Pertahankan paket `com.naufal.financialapp`, origin Capacitor `https://localhost`, dan keystore yang sama untuk update langsung.
+2. Jalankan script yang sudah ada. Script membangun web produksi, menjalankan Capacitor sync, membangun release Android, lalu menjalankan zipalign, signing, dan verifikasi.
+3. Periksa versi, paket, dan sidik jari sertifikat APK baru sebelum mengganti file unduhan yang lama.
+
+```bash
+npm run android:release
+
+sdk_dir="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+apk="android/app/build/outputs/apk/release/financial-app.apk"
+"$sdk_dir/build-tools/35.0.0/aapt" dump badging "$apk"
+"$sdk_dir/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
+```
+
+Bandingkan `Signer #1 certificate SHA-256 digest` dengan output `apksigner` untuk APK lama. Jika rilis dibuat dari worktree terpisah, salin APK yang sudah diverifikasi ke path unduhan di checkout utama. Untuk mengetes update di HP yang tersambung lewat USB debugging, gunakan `adb install -r`. Bisa juga pindahkan APK ke HP lalu buka file untuk memasangnya sebagai update.
+
+```bash
+"$sdk_dir/platform-tools/adb" devices
+"$sdk_dir/platform-tools/adb" install -r "$apk"
+```
+
+Periksa layar masuk atau sesi yang sudah ada, lalu uji **Tambah transaksi → Foto struk** dan **Pilih dari galeri**. Pastikan nominal dan kategori bisa diedit sebelum simpan, dan aplikasi meminta jenis transaksi saat membaca bukti transfer bank. Catat commit, versi, kode versi, hasil tes perangkat, dan lokasi APK setelah rilis.

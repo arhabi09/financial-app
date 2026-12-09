@@ -38,6 +38,7 @@ release.password
 .env.local
 .env.*.local
 .emulator-data/
+/.firebase/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
