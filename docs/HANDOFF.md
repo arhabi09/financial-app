@@ -6,10 +6,10 @@ Diperbarui 9 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan 
 
 | Bagian | Status saat dicek |
 | --- | --- |
-| GitHub `main` | `90843c6` sudah memuat [PR #15](https://github.com/arhabi09/financial-app/pull/15): parser struk untuk banyak format Indonesia, pilihan nominal saat total ambigu, saran kategori dan dompet dari riwayat, serta Document Scanner ML Kit di Android. |
-| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) menyajikan bundle `index-3W18CO3t.js` dari `90843c6`, dideploy 9 Desember 2026. |
-| APK pengguna | Versi **1.8**, `versionCode 9`, paket `com.naufal.financialapp`, dibangun dari `90843c6`. Sertifikat rilis sama dengan 1.6 dan 1.7 (SHA-256 `330eb60b…c4d401f1`). File berada di `android/app/build/outputs/apk/release/financial-app.apk` pada checkout utama. APK 1.6 dan 1.7 disimpan di sebelahnya sebagai `financial-app-1.6.apk` dan `financial-app-1.7.apk`. |
-| Kandidat rilis | Belum diuji di HP fisik: layar Document Scanner dan foto kamera langsung. Di emulator tanpa modul scanner, kamera biasa dipakai sebagai cadangan. Rilis berikutnya memakai `versionCode 10`. |
+| GitHub `main` | `844b385` sudah memuat [PR #17](https://github.com/arhabi09/financial-app/pull/17): baris ML Kit mengikuti kemiringan foto, nominal dicek dengan PPN atau subtotal, sen yang salah terbaca, bukti QRIS Danamon, format blu, BCA, ShopeePay, TikTok, Gojek, dan Grab, serta panel teks hasil scan. |
+| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) menyajikan bundle `index-a274iLPc.js` dari `844b385`, dideploy 9 Desember 2026. |
+| APK pengguna | Versi **1.9**, `versionCode 10`, paket `com.naufal.financialapp`, dibangun dari `844b385`. Sertifikat rilis sama dengan 1.6–1.8 (SHA-256 `330eb60b…c4d401f1`). File berada di `android/app/build/outputs/apk/release/financial-app.apk` pada checkout utama. APK 1.6, 1.7, dan 1.8 disimpan di sebelahnya sebagai `financial-app-1.6.apk`, `financial-app-1.7.apk`, dan `financial-app-1.8.apk`. |
+| Kandidat rilis | Struk MR.DIY sudah dicek di HP fisik dengan APK uji. Bukti QRIS Danamon dengan perbaikan "758.760000" belum dicek ulang di HP. Contoh bukti blu, BCA, ShopeePay, TikTok, Gojek, dan Grab di tes dibuat sendiri, belum dari screenshot asli. Rilis berikutnya memakai `versionCode 11`. |
 | Checkout | Untuk rilis, mulai dari worktree bersih yang berbasis `origin/main`. |
 
 PR #12 diuji dengan foto asli struk Toko Kopi Tuku. Hasilnya **Rp50.000**, **6 Maret 2024**, **Toko Kopi Tuku**, dan kategori **Makanan & Minuman**. OCR browser juga diuji dengan gambar sintetis bukti bayar QRIS, transfer bank, QRIS pending, minimarket, SPBU, dan token listrik. Tiga kasus pembayaran dan transfer diuji lagi lewat galeri emulator Android. Build web, build debug Android, unit test Android, dan 125 tes aplikasi lulus. Verifikasi berikutnya setelah rilis adalah mencoba galeri dan kamera dengan APK bertanda tangan di HP fisik.
