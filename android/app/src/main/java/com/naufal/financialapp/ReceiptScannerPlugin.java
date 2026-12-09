@@ -1,0 +1,295 @@
+package com.naufal.financialapp;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.util.Log;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.concurrent.TimeUnit;
+
+@CapacitorPlugin(name = "ReceiptScanner")
+public class ReceiptScannerPlugin extends Plugin {
+    private static final String TAG = "ReceiptScanner";
+    private static final String CAMERA_FILENAME = "receiptCameraFilename";
+    private static final int CAMERA_GRANTS =
+        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    private static final long MAX_IMAGE_BYTES = 32L * 1024 * 1024;
+
+    // Accessed on the main thread together with Capacitor's activity callbacks.
+    private boolean scanInProgress;
+    private boolean awaitingResult;
+    private File cameraFile;
+
+    @PluginMethod
+    public void scan(PluginCall call) {
+        String source = call.getString("source");
+        if (!"camera".equals(source) && !"gallery".equals(source)) {
+            call.reject("Receipt source must be camera or gallery.", "INVALID_SOURCE");
+            return;
+        }
+
+        getBridge().executeOnMainThread(() -> launchScan(call, "camera".equals(source)));
+    }
+
+    private void launchScan(PluginCall call, boolean useCamera) {
+        if (scanInProgress) {
+            call.reject("A receipt scan is already in progress.", "SCAN_IN_PROGRESS");
+            return;
+        }
+
+        scanInProgress = true;
+        try {
+            removeStaleImages(cameraDirectory());
+            removeStaleImages(galleryDirectory());
+            Intent intent;
+            if (useCamera) {
+                cameraFile = createTempImage(cameraDirectory());
+                Uri output = cameraUri(cameraFile);
+                intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                intent.putExtra(MediaStore.EXTRA_OUTPUT, output);
+                intent.setClipData(ClipData.newRawUri("Receipt photo", output));
+                intent.addFlags(CAMERA_GRANTS);
+            } else {
+                PickVisualMediaRequest request = new PickVisualMediaRequest.Builder()
+                    .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+                    .build();
+                intent = new ActivityResultContracts.PickVisualMedia().createIntent(getContext(), request);
+            }
+            awaitingResult = true;
+            startActivityForResult(call, intent, "onScanResult");
+        } catch (ActivityNotFoundException error) {
+            failLaunch(
+                call,
+                useCamera ? "No camera app is available." : "No photo picker is available.",
+                useCamera ? "CAMERA_UNAVAILABLE" : "GALLERY_UNAVAILABLE"
+            );
+        } catch (IOException | RuntimeException error) {
+            failLaunch(call, "Could not start the receipt scan.", "SCAN_LAUNCH_FAILED");
+        }
+    }
+
+    @ActivityCallback
+    private void onScanResult(PluginCall call, ActivityResult result) {
+        awaitingResult = false;
+        File captured = releaseCameraFile();
+
+        if (call == null || result.getResultCode() != Activity.RESULT_OK) {
+            deleteImage(captured);
+            scanInProgress = false;
+            if (call != null) {
+                JSObject response = new JSObject();
+                response.put("cancelled", true);
+                call.resolve(response);
+            }
+            return;
+        }
+
+        Intent data = result.getData();
+        Uri selected = data == null ? null : data.getData();
+        boolean useCamera = "camera".equals(call.getString("source"));
+        getBridge().execute(() -> readAndRecognize(call, useCamera, captured, selected));
+    }
+
+    private void readAndRecognize(PluginCall call, boolean useCamera, File captured, Uri selected) {
+        try {
+            recognize(call, readImage(useCamera, captured, selected));
+        } catch (ImageTooLargeException error) {
+            getBridge().executeOnMainThread(
+                () -> rejectScan(call, "Receipt images must be 32 MiB or smaller.", "IMAGE_TOO_LARGE")
+            );
+        } catch (IOException | RuntimeException | OutOfMemoryError error) {
+            getBridge().executeOnMainThread(
+                () -> rejectScan(call, "Could not read the receipt image.", "IMAGE_READ_FAILED")
+            );
+        }
+    }
+
+    private Bitmap readImage(boolean useCamera, File captured, Uri selected) throws IOException {
+        File file = captured;
+        try {
+            if (!useCamera) {
+                if (selected == null || !ContentResolver.SCHEME_CONTENT.equals(selected.getScheme())) {
+                    throw new IOException("The picker did not return an image URI.");
+                }
+                file = createTempImage(galleryDirectory());
+                copyImage(selected, file);
+            }
+
+            long size = file == null ? 0 : file.length();
+            if (size > MAX_IMAGE_BYTES) {
+                throw new ImageTooLargeException();
+            }
+            if (size == 0) {
+                throw new IOException("Missing receipt image.");
+            }
+            return ReceiptImageDecoder.decode(file);
+        } finally {
+            deleteImage(file);
+        }
+    }
+
+    private void recognize(PluginCall call, Bitmap bitmap) {
+        TextRecognizer recognizer;
+        try {
+            recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        } catch (RuntimeException | OutOfMemoryError error) {
+            bitmap.recycle();
+            getBridge().executeOnMainThread(
+                () -> rejectScan(call, "Could not recognize receipt text.", "OCR_FAILED")
+            );
+            return;
+        }
+
+        try {
+            recognizer.process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener(task -> {
+                recognizer.close();
+                bitmap.recycle();
+                if (task.isSuccessful()) {
+                    scanInProgress = false;
+                    JSObject response = new JSObject();
+                    response.put("text", task.getResult().getText());
+                    call.resolve(response);
+                } else {
+                    rejectScan(call, "Could not recognize receipt text.", "OCR_FAILED");
+                }
+            });
+        } catch (RuntimeException | OutOfMemoryError error) {
+            recognizer.close();
+            bitmap.recycle();
+            getBridge().executeOnMainThread(
+                () -> rejectScan(call, "Could not recognize receipt text.", "OCR_FAILED")
+            );
+        }
+    }
+
+    private void copyImage(Uri uri, File destination) throws IOException {
+        try (
+            InputStream input = getContext().getContentResolver().openInputStream(uri);
+            FileOutputStream output = new FileOutputStream(destination)
+        ) {
+            if (input == null) {
+                throw new IOException("The receipt image is unavailable.");
+            }
+            byte[] buffer = new byte[32 * 1024];
+            long total = 0;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > MAX_IMAGE_BYTES) {
+                    throw new ImageTooLargeException();
+                }
+                output.write(buffer, 0, count);
+            }
+        }
+    }
+
+    private static final class ImageTooLargeException extends IOException {}
+
+    private File cameraDirectory() {
+        return new File(getContext().getCacheDir(), "receipt-scanner/camera");
+    }
+
+    private File galleryDirectory() {
+        return new File(getContext().getCacheDir(), "receipt-scanner/gallery");
+    }
+
+    private static File createTempImage(File directory) throws IOException {
+        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
+            throw new IOException("Could not create the receipt cache directory.");
+        }
+        return File.createTempFile("receipt-", ".jpg", directory);
+    }
+
+    private Uri cameraUri(File file) {
+        return FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".receipt-scanner", file);
+    }
+
+    private File releaseCameraFile() {
+        File file = cameraFile;
+        cameraFile = null;
+        if (file != null) {
+            try {
+                getContext().revokeUriPermission(cameraUri(file), CAMERA_GRANTS);
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Could not revoke the receipt capture URI.");
+            }
+        }
+        return file;
+    }
+
+    private void failLaunch(PluginCall call, String message, String code) {
+        awaitingResult = false;
+        deleteImage(releaseCameraFile());
+        rejectScan(call, message, code);
+    }
+
+    private void rejectScan(PluginCall call, String message, String code) {
+        scanInProgress = false;
+        call.reject(message, code);
+    }
+
+    private static void deleteImage(File file) {
+        if (file != null && !file.delete() && file.exists()) {
+            Log.w(TAG, "Could not delete a temporary receipt image.");
+        }
+    }
+
+    private static void removeStaleImages(File directory) {
+        // Recover files left behind when Android kills the process before it can receive a result.
+        File[] images = directory.listFiles();
+        if (images == null) {
+            return;
+        }
+        long cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
+        for (File image : images) {
+            if (image.lastModified() < cutoff) {
+                deleteImage(image);
+            }
+        }
+    }
+
+    @Override
+    protected Bundle saveInstanceState() {
+        if (!awaitingResult) {
+            return null;
+        }
+        Bundle state = super.saveInstanceState();
+        if (state != null && cameraFile != null) {
+            state.putString(CAMERA_FILENAME, cameraFile.getName());
+        }
+        return state;
+    }
+
+    @Override
+    protected void restoreState(Bundle state) {
+        scanInProgress = true;
+        awaitingResult = true;
+        String filename = state.getString(CAMERA_FILENAME);
+        if (filename != null && filename.matches("receipt-[0-9]+\\.jpg")) {
+            cameraFile = new File(cameraDirectory(), filename);
+        }
+    }
+}

@@ -166,6 +166,21 @@
     "syncFailed": "Could not sync a change. Check your data and try again.",
     "dismiss": "Dismiss"
   },
+  "receipt": {
+    "title": "Scan receipt",
+    "camera": "Take receipt photo",
+    "gallery": "Choose from gallery",
+    "reading": "Reading receipt…",
+    "unreadable": "The receipt could not be read. Try a clearer photo or enter the transaction manually.",
+    "cameraUnavailable": "The camera is unavailable. Choose a photo from your gallery.",
+    "fileTooLarge": "The photo is too large. Choose a smaller image.",
+    "fileFormat": "Choose a JPG, PNG, or WebP photo.",
+    "merchant": "Merchant",
+    "suggestedCategory": "Suggested category",
+    "notDetected": "Enter manually",
+    "apply": "Fill from receipt",
+    "applied": "Expense draft filled from the receipt. Check the details before saving."
+  },
   "transactions": {
     "historyDescription": "History of income, expenses, and transfers.",
     "editorDescription": "Record income, expenses, or transfers between wallets.",
