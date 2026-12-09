@@ -29,7 +29,10 @@ const proofs: [string, string, Record<string, unknown>][] = [
 ]
 
 test.each(proofs)('reads the %s', (_, text, expected) => {
-  expect(readReceiptDraft(text, categories)).toMatchObject(expected)
+  const draft = readReceiptDraft(text, categories)
+  expect(draft).toMatchObject(expected)
+  // Proofs list no goods, so a label or fee must never turn up as one.
+  expect(draft.items).toBeUndefined()
 })
 
 test('does not take a Danamon watermark for the DANA wallet', () => {

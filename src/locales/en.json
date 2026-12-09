@@ -176,6 +176,8 @@
     "fileTooLarge": "The photo is too large. Choose a smaller image.",
     "fileFormat": "Choose a JPG, PNG, or WebP photo.",
     "merchant": "Merchant",
+    "items": "Items",
+    "moreItems": "{{count}} more",
     "suggestedCategory": "Suggested category",
     "suggestedWallet": "Wallet",
     "chooseType": "Transaction type for this transfer",

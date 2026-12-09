@@ -12,7 +12,7 @@ test('reviews a gallery scan and saves the edited expense only when confirmed', 
   const [year, month, day] = today.split('-')
   const photo = new File(['receipt'], 'receipt.png', { type: 'image/png' })
   vi.mocked(recognizeReceipt).mockResolvedValueOnce(
-    'KOPI KENANGAN\n' + [day, month, year].join('/') + '\nTOTAL BAYAR Rp35.200,00',
+    'KOPI KENANGAN\n' + [day, month, year].join('/') + '\nEs Kopi Susu 1 35.200\nTOTAL BAYAR Rp35.200,00',
   )
   const store = createMemoryStore()
   await store.wallets.create({
@@ -28,13 +28,14 @@ test('reviews a gallery scan and saves the edited expense only when confirmed', 
   expect(screen.getByTestId('receipt-camera')).toHaveAttribute('capture', 'environment')
   await user.upload(screen.getByTestId('receipt-gallery'), photo)
   expect(await screen.findByText('Saran kategori')).toBeVisible()
+  expect(screen.getByText('Barang').nextElementSibling).toHaveTextContent('Es Kopi Susu')
   const amount = screen.getByLabelText('Nominal')
   expect(amount).toHaveValue('')
   expect(seen).toHaveBeenLastCalledWith([])
 
   await user.click(screen.getByRole('button', { name: 'Isi dari struk' }))
   expect(amount).toHaveValue('35,200')
-  expect(screen.getByLabelText('Catatan')).toHaveValue('Kopi Kenangan')
+  expect(screen.getByLabelText('Catatan')).toHaveValue('Kopi Kenangan: Es Kopi Susu')
   const category = screen.getByRole('button', { name: /Kategori Makanan & Minuman/ })
   await user.click(category)
   await user.click(await screen.findByRole('button', { name: 'Belanja' }))
@@ -44,7 +45,7 @@ test('reviews a gallery scan and saves the edited expense only when confirmed', 
   await user.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
   await waitFor(() => expect(seen).toHaveBeenLastCalledWith([expect.objectContaining({
     type: 'expense', amount: 36000, walletId: 'cash', categoryId: 'default-shopping',
-    date: today, note: 'Kopi Kenangan',
+    date: today, note: 'Kopi Kenangan: Es Kopi Susu',
   })]))
   off()
 })
@@ -127,7 +128,7 @@ test('lets the user tap a likely total and fills the wallet and category used fo
   await user.click(apply)
 
   expect(screen.getByLabelText('Nominal')).toHaveValue('120,000')
-  expect(screen.getByLabelText('Catatan')).toHaveValue('MR.DIY')
+  expect(screen.getByLabelText('Catatan')).toHaveValue('MR.DIY: WIPER BLADE SET')
   expect(screen.getByLabelText('Dompet asal')).toHaveValue('gopay')
   expect(screen.getByRole('button', { name: /Kategori Tagihan/ })).toBeVisible()
 })

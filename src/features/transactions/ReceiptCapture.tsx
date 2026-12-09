@@ -126,6 +126,10 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
         {draft.merchant && <div className="flex flex-wrap justify-between gap-x-3">
           <dt className="text-muted-foreground">{t('receipt.merchant')}</dt><dd className="wrap-anywhere font-semibold">{draft.merchant}</dd>
         </div>}
+        {draft.items && <div className="flex flex-wrap justify-between gap-x-3">
+          <dt className="text-muted-foreground">{t('receipt.items')}</dt>
+          <dd className="wrap-anywhere text-right">{draft.items.join(', ')}</dd>
+        </div>}
         <div className="flex flex-wrap justify-between gap-x-3">
           <dt className="text-muted-foreground">{t('transactions.amount')}</dt>
           <dd className="font-semibold tabular-nums">{draft.amount === undefined ? t('receipt.notDetected') : formatRupiah(draft.amount)}</dd>

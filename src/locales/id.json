@@ -175,6 +175,8 @@
     "fileTooLarge": "Foto terlalu besar. Pilih foto dengan ukuran lebih kecil.",
     "fileFormat": "Pilih foto JPG, PNG, atau WebP.",
     "merchant": "Nama toko",
+    "items": "Barang",
+    "moreItems": "{{count}} lainnya",
     "suggestedCategory": "Saran kategori",
     "suggestedWallet": "Dompet",
     "chooseType": "Jenis transaksi dari bukti transfer",

@@ -46,3 +46,12 @@ test('prefers the most recent choice on a tie and ignores archived or unrelated 
   expect(suggestFromHistory('MR.DIY', { transactions, categories: archived, wallets }).categoryId).toBe('default-shopping')
   expect(suggestFromHistory(undefined, { transactions, categories, wallets })).toEqual({})
 })
+
+test('reads the shop from a scanned note but not from the goods listed after it', () => {
+  const transactions = [
+    expense('MR.DIY: WIPER BLADE SET, ABC ALK AA', 'default-shopping', 'gopay', '2026-12-01'),
+    expense('Alfamart: AQUA 600ML, CHITATO 68G', 'default-food', 'cash', '2026-12-02'),
+  ]
+  expect(suggestFromHistory('MR.DIY', { transactions, categories, wallets })).toEqual({ categoryId: 'default-shopping', walletId: 'gopay' })
+  expect(suggestFromHistory('Aqua', { transactions, categories, wallets })).toEqual({ categoryId: undefined, walletId: undefined })
+})
