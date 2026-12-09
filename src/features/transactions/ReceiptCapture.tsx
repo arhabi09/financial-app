@@ -3,10 +3,11 @@ import { Camera, ImagePlus, ScanLine } from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { RupiahInput } from '@/components/ui/rupiah-input'
 import { getCategoryName } from '@/data/categoryName'
-import type { Category } from '@/data/types'
+import type { Category, TransactionType } from '@/data/types'
 import { formatDate } from '@/lib/date'
-import { formatRupiah } from '@/lib/money'
+import { formatRupiah, readWholeRupiah } from '@/lib/money'
 import { readReceiptDraft, type ReceiptDraft } from './receiptDraft'
 
 type Source = 'camera' | 'gallery'
@@ -15,7 +16,7 @@ const scanner = registerPlugin<{ scan(options: { source: Source }): Promise<Scan
 
 export function ReceiptCapture({ categories, onApply }: {
   categories: Category[]
-  onApply(draft: ReceiptDraft): void
+  onApply(draft: ReceiptDraft, type: TransactionType): void
 }) {
   const { t, i18n } = useTranslation()
   const camera = useRef<HTMLInputElement>(null)
@@ -24,6 +25,8 @@ export function ReceiptCapture({ categories, onApply }: {
   const [scanning, setScanning] = useState(false)
   const [draft, setDraft] = useState<ReceiptDraft | null>(null)
   const [problem, setProblem] = useState('')
+  const [manualAmount, setManualAmount] = useState('')
+  const [transactionType, setTransactionType] = useState<TransactionType | ''>('')
   const [applied, setApplied] = useState(false)
   const native = Capacitor.getPlatform() === 'android'
 
@@ -36,8 +39,13 @@ export function ReceiptCapture({ categories, onApply }: {
       const text = await read()
       if (text === null) return
       setApplied(false)
+      setManualAmount('')
+      setTransactionType('')
       const result = readReceiptDraft(text, categories)
-      if (Object.keys(result).length) setDraft(result)
+      if (result.unconfirmedPayment) {
+        setDraft(null)
+        setProblem('receipt.unconfirmed')
+      } else if (Object.keys(result).length) setDraft(result)
       else {
         setDraft(null)
         setProblem('receipt.unreadable')
@@ -76,6 +84,8 @@ export function ReceiptCapture({ categories, onApply }: {
   }
 
   const category = categories.find(entry => entry.id === draft?.categoryId && !entry.archived && entry.type === 'expense')
+  const amount = readWholeRupiah(manualAmount)
+  const invalidAmount = Boolean(manualAmount.trim()) && (!Number.isSafeInteger(amount) || amount <= 0)
   const language = i18n.language === 'en' ? 'en' : 'id'
   return <section className="space-y-3 rounded-2xl border bg-card p-4" aria-label={t('receipt.title')} aria-busy={scanning}>
     <h2 className="flex items-center gap-2 text-sm font-bold">
@@ -109,13 +119,34 @@ export function ReceiptCapture({ categories, onApply }: {
         {draft.date && <div className="flex flex-wrap justify-between gap-x-3">
           <dt className="text-muted-foreground">{t('transactions.date')}</dt><dd>{formatDate(draft.date, language, 'short')}</dd>
         </div>}
-        <div className="flex flex-wrap justify-between gap-x-3">
+        {draft.fee !== undefined && <div className="flex flex-wrap justify-between gap-x-3">
+          <dt className="text-muted-foreground">{t('transactions.fee')}</dt>
+          <dd className="tabular-nums">{formatRupiah(draft.fee)}</dd>
+        </div>}
+        {!draft.needsTransactionType && <div className="flex flex-wrap justify-between gap-x-3">
           <dt className="text-muted-foreground">{t('receipt.suggestedCategory')}</dt>
           <dd className="wrap-anywhere text-primary-ink">{category ? getCategoryName(category, t) : t('receipt.notDetected')}</dd>
-        </div>
+        </div>}
       </dl>
-      <Button type="button" className="h-11 w-full" onClick={() => {
-        onApply({ ...draft, categoryId: category?.id })
+      {draft.amount === undefined && <RupiahInput label={t('receipt.manualAmount')} value={manualAmount} onChange={setManualAmount} />}
+      {draft.amount === undefined && invalidAmount && <p role="alert" className="text-sm text-destructive">{t('transactions.invalidAmount')}</p>}
+      {draft.needsTransactionType && <label className="block space-y-1 text-sm font-semibold">
+        <span>{t('receipt.chooseType')}</span>
+        <select value={transactionType} onChange={event => setTransactionType(event.target.value as TransactionType | '')}
+          className="h-11 w-full rounded-xl border bg-card px-3 text-base">
+          <option value="">{t('receipt.chooseTypeOption')}</option>
+          <option value="expense">{t('transactions.types.expense')}</option>
+          <option value="income">{t('transactions.types.income')}</option>
+          <option value="transfer">{t('transactions.types.transfer')}</option>
+        </select>
+      </label>}
+      <Button type="button" className="h-11 w-full" disabled={(draft.amount === undefined && invalidAmount) || (draft.needsTransactionType && !transactionType)} onClick={() => {
+        const type = draft.needsTransactionType ? transactionType : 'expense'
+        if (!type) return
+        onApply({
+          ...draft, categoryId: category?.id,
+          amount: draft.amount ?? (amount > 0 ? amount : undefined),
+        }, type)
         setDraft(null)
         setApplied(true)
       }}>{t('receipt.apply')}</Button>

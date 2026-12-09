@@ -176,9 +176,13 @@
     "fileFormat": "Pilih foto JPG, PNG, atau WebP.",
     "merchant": "Nama toko",
     "suggestedCategory": "Saran kategori",
+    "chooseType": "Jenis transaksi dari bukti transfer",
+    "chooseTypeOption": "Pilih jenis transaksi",
+    "unconfirmed": "Pembayaran belum berhasil atau masih diproses. Cek statusnya sebelum mencatat transaksi.",
+    "manualAmount": "Isi nominal struk",
     "notDetected": "Isi manual",
     "apply": "Isi dari struk",
-    "applied": "Draf pengeluaran diisi dari struk. Cek detailnya sebelum simpan."
+    "applied": "Draf diisi dari foto. Cek detailnya sebelum simpan."
   },
   "transactions": {
     "historyDescription": "Riwayat uang masuk, keluar, dan transfer.",

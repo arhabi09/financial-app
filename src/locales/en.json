@@ -177,9 +177,13 @@
     "fileFormat": "Choose a JPG, PNG, or WebP photo.",
     "merchant": "Merchant",
     "suggestedCategory": "Suggested category",
+    "chooseType": "Transaction type for this transfer",
+    "chooseTypeOption": "Choose a transaction type",
+    "unconfirmed": "This payment failed or is still pending. Check its status before recording it.",
+    "manualAmount": "Enter receipt amount",
     "notDetected": "Enter manually",
     "apply": "Fill from receipt",
-    "applied": "Expense draft filled from the receipt. Check the details before saving."
+    "applied": "Draft filled from the photo. Check the details before saving."
   },
   "transactions": {
     "historyDescription": "History of income, expenses, and transfers.",

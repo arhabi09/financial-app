@@ -3,6 +3,8 @@ import indonesianModelUrl from '@tesseract.js-data/ind/4.0.0_best_int/ind.traine
 import workerPath from 'tesseract.js/dist/worker.min.js?url&no-inline'
 import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url&no-inline'
 
+import { receiptPhotoBounds } from './receiptPhoto'
+
 const MAX_FILE_BYTES = 15 * 1024 * 1024
 const MAX_IMAGE_PIXELS = 20_000_000
 const OCR_TIMEOUT_MS = 60_000
@@ -53,14 +55,27 @@ async function prepareImage(file: File): Promise<Blob> {
 
     // Normalize WebP, EXIF orientation, and transparent backgrounds before OCR.
     const canvas = document.createElement('canvas')
-    canvas.width = image.width
-    canvas.height = image.height
     try {
-      const context = canvas.getContext('2d', { alpha: false })
+      const sampleScale = Math.min(1, 240 / Math.max(image.width, image.height))
+      canvas.width = Math.max(1, Math.round(image.width * sampleScale))
+      canvas.height = Math.max(1, Math.round(image.height * sampleScale))
+      const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true })
       if (!context) throw new Error('Could not create a receipt image canvas.')
       context.fillStyle = '#fff'
-      context.fillRect(0, 0, image.width, image.height)
-      context.drawImage(image, 0, 0)
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      const crop = receiptPhotoBounds(context.getImageData(0, 0, canvas.width, canvas.height))
+      const x = (crop?.x ?? 0) * image.width
+      const y = (crop?.y ?? 0) * image.height
+      const width = (crop?.width ?? 1) * image.width
+      const height = (crop?.height ?? 1) * image.height
+      const scale = Math.min(3, Math.max(1, 780 / width), 2800 / Math.max(width, height))
+      canvas.width = Math.max(1, Math.round(width * scale))
+      canvas.height = Math.max(1, Math.round(height * scale))
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      context.imageSmoothingQuality = 'high'
+      context.drawImage(image, x, y, width, height, 0, 0, canvas.width, canvas.height)
 
       return await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((blob) => {
