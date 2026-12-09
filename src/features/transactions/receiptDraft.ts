@@ -1,14 +1,24 @@
 import type { Category } from '@/data/types'
 
+export type ReceiptPayment =
+  | 'cash' | 'gopay' | 'ovo' | 'dana' | 'shopeepay' | 'linkaja' | 'qris'
+  | 'bca' | 'mandiri' | 'bri' | 'bni' | 'debit' | 'credit'
+
 export interface ReceiptDraft {
   amount?: number
+  /** Likely totals, best guess first, when the receipt does not agree with itself. */
+  amountCandidates?: number[]
   date?: string
   merchant?: string
   categoryId?: string
+  /** How the receipt says it was paid. */
+  payment?: ReceiptPayment
   needsTransactionType?: true
   unconfirmedPayment?: true
   fee?: number
 }
+
+type HintKey = 'food' | 'transport' | 'shopping' | 'bills' | 'entertainment' | 'health' | 'education'
 
 const transferLabels = [
   /^(?:nominal transfer|jumlah (?:transfer|yang ditransfer)|transfer amount)(?![a-z])/i,
@@ -20,40 +30,252 @@ const totalLabels = [
   /^(?:nominal (?:pembayaran|transaksi)|jumlah pembayaran|payment amount|amount paid)(?![a-z])/i,
   /^(?:total(?: (?:belanja|pembelian|transaksi|harga|netto))?|jumlah (?:bayar|tagihan))(?![a-z])/i,
 ]
+// Alfamart prints the item count between the label and the total: "Total Item 2 18,900".
+const itemCountTotal = /^total (?:items?|item\(s\)|qty)\s*[:=]?\s*\d{1,3}(?=\s+\S)/i
+
+// Bank-specific tenders come before the generic debit and credit labels.
+const tenders: [ReceiptPayment, RegExp][] = [
+  ['gopay', /^(?:g[o0]-?pay|g[o0]-?m[o0c]bile)(?![a-z])/i],
+  ['ovo', /^ovo(?![a-z])/i],
+  ['dana', /^dana(?![a-z])/i],
+  ['shopeepay', /^shopee ?pay(?![a-z])/i],
+  ['linkaja', /^link ?aja(?![a-z])/i],
+  ['qris', /^qris(?![a-z])/i],
+  ['bca', /^(?:(?:bayar |kartu )?(?:debit|kredit|credit|edc|flazz)\s+)?bca(?![a-z])/i],
+  ['mandiri', /^(?:(?:bayar |kartu )?(?:debit|kredit|credit|edc|e-?money)\s+)?mandiri(?![a-z])/i],
+  ['bri', /^(?:(?:bayar |kartu )?(?:debit|kredit|credit|edc)\s+)?(?:bri|brizzi)(?![a-z])/i],
+  ['bni', /^(?:(?:bayar |kartu )?(?:debit|kredit|credit|edc|tapcash)\s+)?bni(?![a-z])/i],
+  ['debit', /^(?:bayar )?(?:kartu )?(?:debit|edc)(?![a-z])/i],
+  ['credit', /^(?:bayar )?(?:kartu )?(?:kredit|credit(?: card)?)(?![a-z])/i],
+  ['cash', /^(?:bayar )?(?:uang )?(?:tunai|cash)(?![a-z])/i],
+]
+const paymentWords: [ReceiptPayment, RegExp][] = [
+  ['gopay', /\b(?:g[o0] ?pay|g[o0] ?m[o0c]bile)\b/], ['ovo', /\bovo\b/], ['dana', /\bdana\b/],
+  ['shopeepay', /\bshopee ?pay\b/], ['linkaja', /\blink ?aja\b/], ['qris', /\bqris\b/],
+  ['bca', /\bbca\b/], ['mandiri', /\bmandiri\b/], ['bri', /\b(?:bri|brizzi)\b/], ['bni', /\bbni\b/],
+  ['debit', /\bdebit\b/], ['credit', /\b(?:kredit|credit)\b/], ['cash', /\b(?:tunai|cash)\b/],
+]
+const paymentMethodLabel = /^(?:metode (?:pembayaran|bayar)|dibayar (?:pakai|dengan|via|menggunakan)|bayar (?:pakai|via|dengan)|payment method|paid (?:with|by))\b\s*[:=]?\s*/i
+const changeLabel = /^(?:kembali(?:an)?|uang kembali(?:an)?|change(?: due)?)(?![a-z])/i
+
+const brands: { name: string; pattern: RegExp; hint: HintKey; platform?: true }[] = [
+  { name: 'MR.DIY', pattern: /\bmr ?d ?i ?[yv]\b/, hint: 'shopping' },
+  { name: 'Indomaret', pattern: /\bindomaret\b/, hint: 'shopping' },
+  { name: 'Alfamart', pattern: /\balfamart\b/, hint: 'shopping' },
+  { name: 'Alfamidi', pattern: /\balfamidi\b/, hint: 'shopping' },
+  { name: 'Lawson', pattern: /\blawson\b/, hint: 'shopping' },
+  { name: 'FamilyMart', pattern: /\bfamily ?mart\b/, hint: 'shopping' },
+  { name: 'Circle K', pattern: /\bcircle ?k\b/, hint: 'shopping' },
+  { name: 'Super Indo', pattern: /\bsuper ?indo\b/, hint: 'shopping' },
+  { name: 'Hypermart', pattern: /\bhypermart\b/, hint: 'shopping' },
+  { name: 'Transmart', pattern: /\btransmart\b/, hint: 'shopping' },
+  { name: 'Lotte Mart', pattern: /\blotte ?mart\b/, hint: 'shopping' },
+  { name: 'Ranch Market', pattern: /\branch market\b/, hint: 'shopping' },
+  { name: 'Ace Hardware', pattern: /\bace hardware\b/, hint: 'shopping' },
+  { name: 'Informa', pattern: /\binforma\b/, hint: 'shopping' },
+  { name: 'IKEA', pattern: /\bikea\b/, hint: 'shopping' },
+  { name: 'Miniso', pattern: /\bminiso\b/, hint: 'shopping' },
+  { name: 'Daiso', pattern: /\bdaiso\b/, hint: 'shopping' },
+  { name: 'Gramedia', pattern: /\bgramedia\b/, hint: 'shopping' },
+  { name: 'Uniqlo', pattern: /\buniqlo\b/, hint: 'shopping' },
+  { name: 'Tokopedia', pattern: /\btokopedia\b/, hint: 'shopping' },
+  { name: 'Shopee', pattern: /\bshopee\b(?! ?(?:pay|food))/, hint: 'shopping' },
+  { name: 'Lazada', pattern: /\blazada\b/, hint: 'shopping' },
+  { name: 'Blibli', pattern: /\bblibli\b/, hint: 'shopping' },
+  { name: 'Starbucks', pattern: /\bstarbucks\b/, hint: 'food' },
+  { name: 'KFC', pattern: /\bkfc\b/, hint: 'food' },
+  { name: "McDonald's", pattern: /\bmc ?donald ?s?\b/, hint: 'food' },
+  { name: 'Burger King', pattern: /\bburger king\b/, hint: 'food' },
+  { name: 'Pizza Hut', pattern: /\bpizza hut\b/, hint: 'food' },
+  { name: "Domino's", pattern: /\bdomino ?s pizza\b/, hint: 'food' },
+  { name: 'HokBen', pattern: /\bhok ?ben\b|\bhoka hoka bento\b/, hint: 'food' },
+  { name: 'Richeese Factory', pattern: /\bricheese\b/, hint: 'food' },
+  { name: 'Mie Gacoan', pattern: /\bgacoan\b/, hint: 'food' },
+  { name: 'Kopi Kenangan', pattern: /\bkopi kenangan\b/, hint: 'food' },
+  { name: 'Janji Jiwa', pattern: /\bjanji jiwa\b/, hint: 'food' },
+  { name: 'Fore Coffee', pattern: /\bfore coffee\b/, hint: 'food' },
+  { name: 'Point Coffee', pattern: /\bpoint coffee\b/, hint: 'food' },
+  { name: 'Tomoro Coffee', pattern: /\btomoro\b/, hint: 'food' },
+  { name: 'Chatime', pattern: /\bchatime\b/, hint: 'food' },
+  { name: 'Mixue', pattern: /\bmixue\b/, hint: 'food' },
+  { name: 'J.CO', pattern: /\bj ?co (?:donuts?|coffee)\b/, hint: 'food' },
+  { name: 'Yoshinoya', pattern: /\byoshinoya\b/, hint: 'food' },
+  { name: 'Marugame Udon', pattern: /\bmarugame\b/, hint: 'food' },
+  // Narrow thermal printing distorts this brand, so accept its usual OCR variants.
+  { name: 'Toko Kopi Tuku', pattern: /\b(?:toko|toxo) kopi tu[km]u\b|\btetangga tu[km]u\b/, hint: 'food' },
+  { name: 'GoFood', pattern: /\bgo ?food\b/, hint: 'food', platform: true },
+  { name: 'GrabFood', pattern: /\bgrab ?food\b/, hint: 'food', platform: true },
+  { name: 'ShopeeFood', pattern: /\bshopee ?food\b/, hint: 'food', platform: true },
+  { name: 'Pertamina', pattern: /\bpertamina\b/, hint: 'transport' },
+  { name: 'Shell', pattern: /\bshell\b/, hint: 'transport' },
+  { name: 'Secure Parking', pattern: /\bsecure parking\b/, hint: 'transport' },
+  { name: 'KAI', pattern: /\bkai access\b|\bkereta api indonesia\b/, hint: 'transport' },
+  { name: 'Guardian', pattern: /\bguardian\b/, hint: 'health' },
+  { name: 'Watsons', pattern: /\bwatsons\b/, hint: 'health' },
+  { name: 'Kimia Farma', pattern: /\bkimia farma\b/, hint: 'health' },
+  { name: 'Apotek K-24', pattern: /\bapotek k ?24\b/, hint: 'health' },
+  { name: 'Century', pattern: /\bcentury (?:healthcare|apotek)\b|\bapotek century\b/, hint: 'health' },
+  { name: 'PLN', pattern: /\bpln\b|\blistrik prabayar\b/, hint: 'bills' },
+  { name: 'IndiHome', pattern: /\bindihome\b/, hint: 'bills' },
+  { name: 'Cinema XXI', pattern: /\bcinema ?xxi\b|\bxxi\b/, hint: 'entertainment' },
+  { name: 'CGV', pattern: /\bcgv\b/, hint: 'entertainment' },
+  { name: 'Cinepolis', pattern: /\bcinepolis\b/, hint: 'entertainment' },
+]
+
+function cleanAmount(line: string) {
+  let value = line.trim().replace(/^[:=]\s*/, '').replace(/^(?:rp\.?|idr)\s*/i, '')
+    .replace(/\s*(?:idr|rp)$/i, '').trim().replace(/,-$/, '').replace(/(\d)\s*([.,])\s*(?=[\doOeEaQD@])/g, '$1$2')
+  // OCR reads a thermal printer's slashed zero as a letter, as in "128.00e" or "39.00a".
+  if (/^\d[\d.,oOeEaQD@]*$/.test(value)) value = value.replace(/[oOeEaQD@]/g, '0')
+  return value
+}
 
 function readAmount(line: string) {
-  const value = line.trim().replace(/^[:=]\s*/, '').replace(/^(?:rp\.?|idr)\s*/i, '')
-    .replace(/\s*(?:idr|rp)$/i, '').trim().replace(/,-$/, '').replace(/(\d)\s*([.,])\s*(?=\d)/g, '$1$2')
+  const value = cleanAmount(line)
   if (!/^(?:\d+(?:[.,]0{1,2})?|\d{1,3}(?:\.\d{3})+(?:,0{1,2})?|\d{1,3}(?:,\d{3})+(?:\.0{1,2})?|\d{1,3}(?: \d{3})+(?:[.,]0{1,2})?)$/.test(value)) return
   const whole = value.replace(/[.,]0{1,2}$/, '').replace(/[., ]/g, '')
   const amount = Number(whole)
   if (Number.isSafeInteger(amount) && amount > 0) return amount
 }
 
-function receiptTotal(lines: string[], labels = totalLabels): number | null | undefined {
-  for (const label of labels) {
-    const amounts = new Set<number>()
-    for (let i = 0; i < lines.length; i++) {
-      const match = label.exec(lines[i])
-      if (!match) continue
-      const tail = lines[i].slice(match[0].length).trim().replace(/^\.(?=\s|$)/, '').trim()
-      const amount = /^(?::|=)?\s*(?:rp\.?|idr)?\s*$/i.test(tail)
-        ? readAmount(lines[i + 1] ?? '') : readAmount(tail)
-      if (amount !== undefined) amounts.add(amount)
-    }
-    if (amounts.size) return amounts.size === 1 ? [...amounts][0] : null
+// Words that may sit between a label and its amount, such as "Total Incl. PPN" or "GO-MOBILE (E-WALLET)".
+const qualifier = /^(?:\.(?=\s|$)|[:=]|\([^()\d]{1,24}\)|incl(?:uding|\.)?\s*(?:ppn|pajak|tax|pb1)|(?:sudah )?termasuk (?:ppn|pajak))\s*/i
+
+function stripQualifiers(tail: string) {
+  let value = tail.trim()
+  for (let previous = ''; previous !== value;) {
+    previous = value
+    value = value.replace(qualifier, '').trim()
   }
+  return value
 }
 
-function standaloneQrisAmount(lines: string[]) {
-  const amounts = new Set<number>()
+/** Amount after a label on the same row, or on the next row when the label stands alone. */
+function amountAfter(lines: string[], index: number, label: RegExp, nextLine = true, read = readAmount) {
+  const match = label.exec(lines[index])
+  if (!match) return
+  const tail = stripQualifiers(lines[index].slice(match[0].length))
+  if (/^(?:rp\.?|idr)?$/i.test(tail)) return nextLine ? read(lines[index + 1] ?? '') : undefined
+  return read(tail)
+}
+
+/** Distinct amounts from the highest-priority label tier that has any. */
+function labeledAmounts(lines: string[], labels: RegExp[]): number[] {
+  for (const label of labels) {
+    const amounts: number[] = []
+    for (let i = 0; i < lines.length; i++) {
+      const amount = amountAfter(lines, i, label, label !== itemCountTotal)
+      if (amount !== undefined && !amounts.includes(amount)) amounts.push(amount)
+    }
+    if (amounts.length) return amounts
+  }
+  return []
+}
+
+/** Like readAmount, but also accepts a final thousands group that lost a digit, as in "120.90". */
+function readLooseAmount(line: string) {
+  const amount = readAmount(line)
+  if (amount !== undefined) return amount
+  const value = cleanAmount(line)
+  if (/^\d{1,3}(?:([.,])\d{3})*[.,]\d{2}$/.test(value) && !/[.,]0{1,2}$/.test(value)) return readAmount(value + '0')
+}
+
+function standaloneAmounts(lines: string[]) {
+  const amounts: number[] = []
   for (const [index, line] of lines.entries()) {
     if (!/^(?:rp\.?|idr)\s*\d/i.test(line)) continue
     if (/\b(?:biaya|fee|saldo|balance|cashback|diskon|promo|kembal\w*)\b/i.test(lines[index - 1] ?? '')) continue
     const amount = readAmount(line)
-    if (amount !== undefined) amounts.add(amount)
+    if (amount !== undefined && !amounts.includes(amount)) amounts.push(amount)
   }
-  if (amounts.size === 1) return [...amounts][0]
+  return amounts
+}
+
+type Tender = { payment?: ReceiptPayment; paid?: number; reliable?: boolean; partial?: boolean }
+
+/** The payment method and the amount it actually paid, net of any change. */
+function receiptTender(lines: string[]): Tender {
+  let payment: ReceiptPayment | undefined
+  let tendered: number | undefined
+  let partial = false
+  let cash = false
+  let change: number | undefined
+  for (let i = 0; i < lines.length; i++) {
+    const tender = tenders.find(([, pattern]) => pattern.test(lines[i]))
+    if (tender) {
+      const exact = amountAfter(lines, i, tender[1])
+      const amount = exact ?? amountAfter(lines, i, tender[1], true, readLooseAmount)
+      payment ??= tender[0]
+      if (amount !== undefined && tendered === undefined) {
+        tendered = amount
+        partial = exact === undefined
+        cash = tender[0] === 'cash'
+      }
+      continue
+    }
+    const changeMatch = changeLabel.exec(lines[i])
+    if (changeMatch && change === undefined) {
+      const tail = stripQualifiers(lines[i].slice(changeMatch[0].length))
+      change = /^(?:rp\.?\s*)?0+(?:[.,]0+)?$/i.test(tail) ? 0 : readAmount(tail)
+    }
+  }
+  if (!payment) {
+    for (const line of lines) {
+      const label = paymentMethodLabel.exec(line)
+      if (!label) continue
+      const text = keywords(line.slice(label[0].length))
+      payment = paymentWords.find(([, pattern]) => pattern.test(text))?.[0]
+      if (payment) break
+    }
+  }
+  if (tendered === undefined) return { payment }
+  if (change !== undefined) {
+    const paid = tendered - change
+    return { payment, paid: paid > 0 ? paid : undefined, reliable: true, partial }
+  }
+  // Cash without a change line may have been overpaid, so it cannot contradict the total.
+  return { payment, paid: tendered, reliable: !cash, partial }
+}
+
+const lookalikeZeros = '0689'
+
+/** Thermal printers slash their zeros, which OCR often reads as 6, 8 or 9. */
+function lookalike(first: number, second: number) {
+  const a = String(first)
+  const b = String(second)
+  return a.length === b.length && a !== b &&
+    [...a].every((digit, index) => digit === b[index] || (lookalikeZeros.includes(digit) && lookalikeZeros.includes(b[index])))
+}
+
+function restoreZeros(first: number, second: number) {
+  const b = String(second)
+  const digits = [...String(first)].map((digit, index) => digit === b[index] ? digit : '0')
+  // Payable Rupiah amounts end in whole hundreds; a stray 6, 8 or 9 there is another misread zero.
+  for (let index = Math.max(0, digits.length - 2); index < digits.length; index++) {
+    if ('689'.includes(digits[index])) digits[index] = '0'
+  }
+  return Number(digits.join(''))
+}
+
+function decideAmount(totals: number[], tender: Tender): { amount?: number; candidates?: number[] } {
+  const paid = tender.reliable ? tender.paid : undefined
+  // A payment amount that lost a digit can expose a misread total, but is never offered itself.
+  const offered = tender.partial ? [] : [paid ?? 0]
+  if (totals.length === 1) {
+    const [total] = totals
+    if (paid === undefined || paid === total || !lookalike(total, paid)) return { amount: total }
+    return { candidates: unique([restoreZeros(total, paid), total, ...offered]) }
+  }
+  if (totals.length > 1) {
+    if (paid !== undefined && !tender.partial && totals.includes(paid)) return { amount: paid }
+    return { candidates: totals }
+  }
+  if (paid !== undefined && !tender.partial) return { amount: paid }
+  return {}
+}
+
+function unique(values: number[]) {
+  return values.filter((value, index) => value > 0 && values.indexOf(value) === index)
 }
 
 const monthNames = [
@@ -69,28 +291,54 @@ function isoDate(year: number, month: number, day: number) {
   if (parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day) return parsed.toISOString().slice(0, 10)
 }
 
-function receiptDate(lines: string[]) {
-  function parse(line: string) {
-    const iso = /\b((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(line)
-    if (iso) return isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))
-    const numeric = /\b(\d{1,2})[-/.](\d{1,2})[-/.]((?:19|20)\d{2}|\d{2})\b/.exec(line)
-    if (numeric) return isoDate(Number(numeric[3]), Number(numeric[2]), Number(numeric[1]))
-    const named = /\b(\d{1,2})[ .-]+([a-z]{3,9})[ .-]+((?:19|20)\d{2}|\d{2})\b/i.exec(line)
-    if (!named) return
-    const name = named[2].toLowerCase()
-    const month = monthNames.findIndex(names => names.split(' ').includes(name)) + 1
-    return isoDate(Number(named[3]), month, Number(named[1]))
-  }
-
-  const candidates = lines.slice(0, 22).filter(line =>
-    !/\b(?:jatuh tempo|kadaluarsa|kedaluwarsa|due date|expir\w*|valid until)\b/i.test(line))
-  const labeled = candidates.filter(line => /\b(?:tanggal|tgl|date)\b/i.test(line) &&
-    !/\b(?:print|cetak)\b/i.test(line))
-  const found = new Set((labeled.length ? labeled : candidates).map(parse).filter(Boolean))
-  if (found.size === 1) return [...found][0]
+/** Reads a two-digit day or month, repairing a leading zero that OCR misread only if needed. */
+function datePart(text: string, max: number) {
+  const value = Number(text)
+  if (value >= 1 && value <= max) return value
+  if (text.length === 2 && '689'.includes(text[0])) return Number(text[1])
+  return value
 }
 
-function receiptMerchant(lines: string[]) {
+function parseDate(line: string) {
+  const numeric = /\b(\d{1,2}) ?[-/.] ?(\d{1,2}) ?[-/.] ?((?:19|20)\d{2}|\d{2})\b/.exec(line)
+  if (numeric) {
+    const date = isoDate(Number(numeric[3]), datePart(numeric[2], 12), datePart(numeric[1], 31))
+    if (date) return date
+  }
+  const named = /\b(\d{1,2})[ .-]+([a-z]{3,9})[ .,-]+((?:19|20)\d{2}|\d{2})\b/i.exec(line)
+  if (named) {
+    const name = named[2].toLowerCase()
+    const month = monthNames.findIndex(names => names.split(' ').includes(name)) + 1
+    const date = isoDate(Number(named[3]), month, datePart(named[1], 31))
+    if (date) return date
+  }
+  const iso = /\b((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(line)
+  if (iso) return isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))
+}
+
+function receiptDate(lines: string[]) {
+  const usable = lines.filter(line =>
+    !/\b(?:jatuh tempo|kadaluarsa|kedaluwarsa|due date|expir\w*|valid until|berlaku)\b/i.test(line))
+  const labeled = usable.filter(line => /\b(?:tanggal|tgl|date)\b/i.test(line) && !/\b(?:print|cetak)\b/i.test(line))
+  // Some receipts print their timestamp near the footer, so search the rest only if the top has none.
+  for (const group of labeled.length ? [labeled] : [usable.slice(0, 22), usable.slice(22)]) {
+    const found = new Set(group.map(parseDate).filter(Boolean))
+    if (found.size === 1) return [...found][0]
+    if (found.size > 1) return
+  }
+}
+
+type Brand = (typeof brands)[number]
+
+function findBrand(lines: string[]): Brand | undefined {
+  const top = keywords(lines.slice(0, 8).join(' '))
+  const body = keywords(lines.join(' '))
+  return brands.find(brand => !brand.platform && brand.pattern.test(top)) ??
+    brands.find(brand => !brand.platform && brand.pattern.test(body)) ??
+    brands.find(brand => brand.pattern.test(body))
+}
+
+function receiptMerchant(lines: string[], brand: Brand | undefined) {
   const label = /^(?:nama\s+(?:merchant|pedagang|toko)|merchant(?: name)?|pedagang)\b\s*[:=]?\s*/i
   for (const [index, line] of lines.entries()) {
     const match = label.exec(line)
@@ -99,21 +347,18 @@ function receiptMerchant(lines: string[]) {
     if (name && /\p{L}{3}/u.test(name) && name.length <= 64 &&
       !/^(?:id|nmid|rrn|status|tanggal|nominal|no\.? referensi)\b/i.test(name)) return name
   }
-  const body = keywords(lines.join(' '))
-  // Match a repeated brand name when narrow thermal printing distorts a character.
-  if (/\b(?:toko|toxo) kopi tuku\b/.test(body) ||
-    (/\btetangga tu[km]u?\b/.test(body) && /\b(?:kopi|koof|susu)\b/.test(body)) ||
-    (/\b(?:toko|toxo) kopi tumu\b/.test(body) && /\btetangga\b/.test(body))) {
-    return 'Toko Kopi Tuku'
-  }
-  return lines.slice(0, 6).find(line => line.length >= 3 && line.length <= 64 && /\p{L}{3}/u.test(line) &&
-    !/^(?:\d|(?:struk|nota|faktur|invoice|event|bill|print|status|qris|pembayaran|transfer|nominal|lemon[s8]?|receipt|cash receipt|bukti|terima kasih|welcome|selamat datang|tanggal|date|waktu|jam|telp|hp|npwp|j(?:l|ln)\.?|jalan|alamat|no|kasir|cashier|tax|ppn|total|sub\s*total)\b)/i.test(line) &&
-    !/(?:@|https?:|www\.|\b\d{6,}\b|\d+[.,]\d{3}\b)/i.test(line))
+  if (brand && !brand.platform) return brand.name
+  const candidates = lines.slice(0, 6).filter(line => line.length >= 3 && line.length <= 64 && /\p{L}{3}/u.test(line) &&
+    !/^(?:\d|(?:struk|nota|faktur|invoice|event|bill|print|status|qris|pembayaran|transfer|nominal|lemon[s8]?|receipt|cash receipt|bukti|terima kasih|welcome|selamat datang|tanggal|date|waktu|jam|telp|hp|npwp|j(?:l|ln)\.?|jalan|alamat|no|kasir|cashier|tax|ppn|total|sub\s*total|pesanan|order|detail|selesai|berhasil|sukses)\b)/i.test(line) &&
+    !/(?:@|https?:|www\.|\b\d{6,}\b|\d+[.,]\d{3}\b)/i.test(line) &&
+    !brands.some(entry => entry.platform && entry.pattern.test(keywords(line))))
+  // A company's legal name usually follows its trading name.
+  return candidates.find(line => !/^pt\.?\s/i.test(line)) ?? candidates[0]
 }
 
-const hints = [
-  { key: 'food', strong: /\b(?:kopi|coffee|restoran|restaurant|bakery|kfc|mcdonalds|pizza|warung makan|rumah makan|cafe|kedai|sate|bakso|boba|donat|bubur|nasi goreng|ayam goreng|mie ayam|martabak|bakmi|gofood|grabfood|shopeefood)\b/, aliases: /\b(?:makanan|makan|minuman|food|beverage|kuliner)\b/ },
-  { key: 'transport', strong: /\b(?:spbu|pertamina|pertalite|pertamax|bensin|bbm|parkir|gojek|grabcar|gocar|taksi|taxi|tiket kereta|tiket bus|toll|parkir kendaraan)\b/, aliases: /\b(?:transport\w*|kendaraan|bensin|bbm|parkir)\b/ },
+const hints: { key: HintKey; strong: RegExp; aliases: RegExp }[] = [
+  { key: 'food', strong: /\b(?:kopi|coffee|restoran|restaurant|bakery|kfc|mcdonalds|pizza|warung makan|rumah makan|cafe|kedai|sate|bakso|boba|donat|bubur|nasi goreng|ayam goreng|ayam geprek|mie ayam|martabak|bakmi|gofood|grabfood|shopeefood)\b/, aliases: /\b(?:makanan|makan|minuman|food|beverage|kuliner)\b/ },
+  { key: 'transport', strong: /\b(?:spbu|pertamina|pertalite|pertamax|bensin|bbm|parkir|parking|gojek|grabcar|gocar|taksi|taxi|tiket kereta|tiket bus|toll|parkir kendaraan)\b/, aliases: /\b(?:transport\w*|kendaraan|bensin|bbm|parkir)\b/ },
   { key: 'shopping', strong: /\b(?:alfamart|indomaret|supermarket|minimarket|hypermart|superindo|super indo|shopee|tokopedia|grocery)\b/, aliases: /\b(?:belanja|shopping|groceries|sembako)\b/ },
   { key: 'bills', strong: /\b(?:pln|pdam|indihome|biznet|tagihan listrik|tagihan air|tagihan internet|token listrik|electricity|water utility)\b/, aliases: /\b(?:tagihan|listrik|internet|utilities|bills)\b/ },
   { key: 'entertainment', strong: /\b(?:cinema xxi|bioskop|cinepolis|cgv|netflix|spotify|tiket konser|tiket bioskop)\b/, aliases: /\b(?:hiburan|entertainment|bioskop)\b/ },
@@ -121,11 +366,11 @@ const hints = [
   { key: 'education', strong: /\b(?:biaya sekolah|uang sekolah|spp|uang kuliah|bimbingan belajar|biaya kursus|tuition)\b/, aliases: /\b(?:pendidikan|education|sekolah|kuliah|kursus)\b/ },
 ]
 
-function keywords(value: string) {
+export function keywords(value: string) {
   return value.toLowerCase().normalize('NFKD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim()
 }
 
-function receiptCategory(lines: string[], merchant: string | undefined, categories: Category[]) {
+function receiptCategory(lines: string[], merchant: string | undefined, brandHint: HintKey | undefined, categories: Category[]) {
   const merchantText = keywords(merchant ?? '')
   const body = keywords(lines.join(' '))
   const active = categories.filter(category => category.type === 'expense' && !category.archived)
@@ -138,7 +383,8 @@ function receiptCategory(lines: string[], merchant: string | undefined, categori
   if (merchantMatches.length === 1) return merchantMatches[0].id
   if (merchantMatches.length > 1) return
 
-  const merchantHints = hints.filter(hint => hint.strong.test(merchantText))
+  const brandHints = hints.filter(hint => hint.key === brandHint)
+  const merchantHints = brandHints.length ? brandHints : hints.filter(hint => hint.strong.test(merchantText))
   const matches = merchantHints.length ? merchantHints : hints.filter(hint => hint.strong.test(body))
   if (matches.length > 1) return
   const hint = matches[0]
@@ -156,7 +402,7 @@ export function readReceiptDraft(text: string, categories: Category[]): ReceiptD
     .map(line => line.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 300)
   const qrPayment = lines.slice(0, 18).some(line => /\bqris\b/i.test(line))
   const needsTransactionType = !qrPayment && lines.slice(0, 18).some(line =>
-    /^(?:bukti transfer|transfer (?:berhasil|sukses|antarbank|antar bank|gagal|pending)|nominal transfer|jumlah transfer|transfer amount)\b/i.test(line))
+    /^(?:bukti transfer|m-?transfer|transfer (?:berhasil|sukses|antarbank|antar bank|gagal|pending)|nominal transfer|jumlah transfer|transfer amount)\b/i.test(line))
   const failureStatus = '(?:belum (?:dibayar|berhasil)|menunggu|dalam proses|gagal|ditolak|dibatalkan|kedaluwarsa|pending|failed|cancelled|expired)'
   const prefixedFailure = new RegExp('^(?:status(?: transaksi| pembayaran)?|pembayaran|transfer|transaksi|payment|transaction)\\s*[:=-]?\\s*' + failureStatus + '\\b', 'i')
   const standaloneFailure = new RegExp('^' + failureStatus + '\\s*[.!]?$', 'i')
@@ -166,19 +412,27 @@ export function readReceiptDraft(text: string, categories: Category[]): ReceiptD
   }
 
   const labels = needsTransactionType ? transferLabels : qrPayment
-    ? [...totalLabels, /^(?:nominal|jumlah|amount)(?![a-z])/i] : totalLabels
-  const labeledAmount = receiptTotal(lines, labels)
-  const amount = labeledAmount === undefined && qrPayment ? standaloneQrisAmount(lines) : labeledAmount ?? undefined
+    ? [...totalLabels, /^(?:nominal|jumlah|amount)(?![a-z])/i, itemCountTotal] : [...totalLabels, itemCountTotal]
+  const tender: Tender = needsTransactionType ? {} : receiptTender(lines)
+  let { amount, candidates } = decideAmount(labeledAmounts(lines, labels), tender)
+  if (amount === undefined && !candidates && (qrPayment || needsTransactionType)) {
+    const standalone = standaloneAmounts(lines)
+    if (standalone.length === 1) amount = standalone[0]
+    else if (standalone.length > 1) candidates = standalone
+  }
   const date = receiptDate(lines)
-  const merchant = needsTransactionType ? undefined : receiptMerchant(lines)
-  const categoryId = needsTransactionType ? undefined : receiptCategory(lines, merchant, categories)
-  const fee = needsTransactionType ? receiptTotal(lines, [/^(?:biaya (?:admin|transfer)|administration fee|transfer fee)\b/i]) : undefined
+  const brand = needsTransactionType ? undefined : findBrand(lines)
+  const merchant = needsTransactionType ? undefined : receiptMerchant(lines, brand)
+  const categoryId = needsTransactionType ? undefined : receiptCategory(lines, merchant, brand?.hint, categories)
+  const fee = needsTransactionType ? labeledAmounts(lines, [/^(?:biaya (?:admin|transfer)|administration fee|transfer fee)\b/i]) : []
   return {
     ...(amount !== undefined && { amount }),
+    ...(candidates && { amountCandidates: candidates }),
     ...(date !== undefined && { date }),
     ...(merchant !== undefined && { merchant }),
     ...(categoryId !== undefined && { categoryId }),
+    ...(tender.payment !== undefined && { payment: tender.payment }),
     ...(needsTransactionType && { needsTransactionType: true }),
-    ...(typeof fee === 'number' && { fee }),
+    ...(fee.length === 1 && { fee: fee[0] }),
   }
 }

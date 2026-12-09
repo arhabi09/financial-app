@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryStore } from '@/data/memory/memoryStore'
 import { localToday } from '@/lib/date'
@@ -34,7 +34,7 @@ test('reviews a gallery scan and saves the edited expense only when confirmed', 
 
   await user.click(screen.getByRole('button', { name: 'Isi dari struk' }))
   expect(amount).toHaveValue('35,200')
-  expect(screen.getByLabelText('Catatan')).toHaveValue('KOPI KENANGAN')
+  expect(screen.getByLabelText('Catatan')).toHaveValue('Kopi Kenangan')
   const category = screen.getByRole('button', { name: /Kategori Makanan & Minuman/ })
   await user.click(category)
   await user.click(await screen.findByRole('button', { name: 'Belanja' }))
@@ -44,7 +44,7 @@ test('reviews a gallery scan and saves the edited expense only when confirmed', 
   await user.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
   await waitFor(() => expect(seen).toHaveBeenLastCalledWith([expect.objectContaining({
     type: 'expense', amount: 36000, walletId: 'cash', categoryId: 'default-shopping',
-    date: today, note: 'KOPI KENANGAN',
+    date: today, note: 'Kopi Kenangan',
   })]))
   off()
 })
@@ -94,4 +94,40 @@ test('shows the payment status instead of filling a pending QRIS payment', async
   await user.upload(screen.getByTestId('receipt-gallery'), new File(['QRIS'], 'qris.png', { type: 'image/png' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Pembayaran belum berhasil')
   expect(screen.queryByRole('button', { name: 'Isi dari struk' })).not.toBeInTheDocument()
+})
+
+test('lets the user tap a likely total and fills the wallet and category used for this merchant before', async () => {
+  vi.mocked(recognizeReceipt).mockResolvedValueOnce([
+    'PT AYA INDAH ENDANI', 'WIPER BLADE SET 1 X 84.000 84.200', 'Total Incl. PPN Rp 129.806',
+    'GO-MCBILE (E-WALLETY) Rp 128.006', '89-12-26 18:10 SHB1', 'Yuk, Bantu MR.DIV meningkatkan kualitas',
+  ].join('\n'))
+  const today = localToday()
+  const store = createMemoryStore()
+  for (const [id, name, type] of [['cash', 'Tunai', 'cash'], ['gopay', 'GoPay', 'ewallet']] as const) {
+    await store.wallets.create({
+      id, type, name, initialBalance: 500000, icon: 'wallet', color: '#334455', archived: false, createdAt: today,
+    })
+  }
+  await store.transactions.commit(null, { put: [{
+    id: 'earlier', type: 'expense', amount: 45000, walletId: 'cash', categoryId: 'default-bills', date: '2026-11-01',
+    note: 'MR.DIY', createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z',
+  }], remove: [] })
+  const user = userEvent.setup()
+  renderApp('/transactions/new', { store })
+  await screen.findByRole('button', { name: 'Pilih dari galeri' })
+  await user.upload(screen.getByTestId('receipt-gallery'), new File(['receipt'], 'mrdiy.jpg', { type: 'image/jpeg' }))
+
+  expect(await screen.findByText('Nominal di struk kurang jelas. Pilih yang sesuai:')).toBeVisible()
+  const apply = screen.getByRole('button', { name: 'Isi dari struk' })
+  const best = screen.getByRole('button', { name: /Pakai Rp\s?120\.000/ })
+  expect(screen.getByRole('button', { name: /Pakai Rp\s?129\.806/ })).toBeVisible()
+  expect(within(screen.getByRole('region', { name: 'Scan struk' })).getByText('GoPay')).toBeVisible()
+  await user.click(best)
+  expect(best).toHaveAttribute('aria-pressed', 'true')
+  await user.click(apply)
+
+  expect(screen.getByLabelText('Nominal')).toHaveValue('120,000')
+  expect(screen.getByLabelText('Catatan')).toHaveValue('MR.DIY')
+  expect(screen.getByLabelText('Dompet asal')).toHaveValue('gopay')
+  expect(screen.getByRole('button', { name: /Kategori Tagihan/ })).toBeVisible()
 })

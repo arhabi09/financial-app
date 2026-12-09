@@ -12,6 +12,8 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Log;
 import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.FileProvider;
@@ -21,7 +23,14 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.common.moduleinstall.ModuleInstall;
+import com.google.android.gms.common.moduleinstall.ModuleInstallClient;
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest;
 import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanner;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
@@ -47,6 +56,17 @@ public class ReceiptScannerPlugin extends Plugin {
     private boolean scanInProgress;
     private boolean awaitingResult;
     private File cameraFile;
+    private ActivityResultLauncher<IntentSenderRequest> documentLauncher;
+    private String documentCallId;
+
+    @Override
+    public void load() {
+        // Register while the activity is being created, as the Activity Result API requires.
+        documentLauncher = getActivity().registerForActivityResult(
+            new ActivityResultContracts.StartIntentSenderForResult(),
+            this::onDocumentResult
+        );
+    }
 
     @PluginMethod
     public void scan(PluginCall call) {
@@ -66,9 +86,96 @@ public class ReceiptScannerPlugin extends Plugin {
         }
 
         scanInProgress = true;
+        removeStaleImages(cameraDirectory());
+        removeStaleImages(galleryDirectory());
+        if (useCamera && documentLauncher != null) {
+            launchDocumentScanner(call);
+        } else {
+            launchPicker(call, useCamera);
+        }
+    }
+
+    /**
+     * Google's document scanner finds the receipt's edges, straightens it and removes shadows,
+     * which reads far better than a raw photo. Play services downloads the scanner on first use;
+     * until it is installed, or without Play services, the camera app takes the photo instead.
+     */
+    private void launchDocumentScanner(PluginCall call) {
+        GmsDocumentScannerOptions options = new GmsDocumentScannerOptions.Builder()
+            .setGalleryImportAllowed(false)
+            .setPageLimit(1)
+            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            .build();
+        getBridge().saveCall(call);
+        documentCallId = call.getCallbackId();
         try {
-            removeStaleImages(cameraDirectory());
-            removeStaleImages(galleryDirectory());
+            GmsDocumentScanner scanner = GmsDocumentScanning.getClient(options);
+            ModuleInstallClient modules = ModuleInstall.getClient(getContext());
+            modules.areModulesAvailable(scanner)
+                .addOnSuccessListener(availability -> {
+                    if (availability.areModulesAvailable()) {
+                        startDocumentScanner(call, scanner);
+                        return;
+                    }
+                    // Its own screen would only report an error, so download it for the next scan.
+                    modules.installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build());
+                    fallBackToCamera(call, null);
+                })
+                .addOnFailureListener(error -> fallBackToCamera(call, error));
+        } catch (RuntimeException error) {
+            fallBackToCamera(call, error);
+        }
+    }
+
+    private void startDocumentScanner(PluginCall call, GmsDocumentScanner scanner) {
+        scanner.getStartScanIntent(getActivity())
+            .addOnSuccessListener(sender -> {
+                try {
+                    awaitingResult = true;
+                    documentLauncher.launch(new IntentSenderRequest.Builder(sender).build());
+                } catch (RuntimeException error) {
+                    fallBackToCamera(call, error);
+                }
+            })
+            .addOnFailureListener(error -> fallBackToCamera(call, error));
+    }
+
+    private void fallBackToCamera(PluginCall call, Exception error) {
+        Log.w(TAG, "Document scanner unavailable; using the camera app.", error);
+        awaitingResult = false;
+        documentCallId = null;
+        getBridge().releaseCall(call);
+        launchPicker(call, true);
+    }
+
+    private void onDocumentResult(ActivityResult result) {
+        awaitingResult = false;
+        PluginCall call = documentCallId == null ? null : getBridge().getSavedCall(documentCallId);
+        documentCallId = null;
+        if (call == null) {
+            scanInProgress = false;
+            return;
+        }
+        getBridge().releaseCall(call);
+
+        GmsDocumentScanningResult scan = result.getResultCode() == Activity.RESULT_OK
+            ? GmsDocumentScanningResult.fromActivityResultIntent(result.getData())
+            : null;
+        List<GmsDocumentScanningResult.Page> pages = scan == null ? null : scan.getPages();
+        if (pages == null || pages.isEmpty()) {
+            scanInProgress = false;
+            JSObject response = new JSObject();
+            response.put("cancelled", true);
+            call.resolve(response);
+            return;
+        }
+        Uri page = pages.get(0).getImageUri();
+        getBridge().execute(() -> readAndRecognize(call, false, null, page));
+    }
+
+    private void launchPicker(PluginCall call, boolean useCamera) {
+        try {
             Intent intent;
             if (useCamera) {
                 cameraFile = createTempImage(cameraDirectory());
@@ -136,11 +243,15 @@ public class ReceiptScannerPlugin extends Plugin {
         File file = captured;
         try {
             if (!useCamera) {
-                if (selected == null || !ContentResolver.SCHEME_CONTENT.equals(selected.getScheme())) {
+                String scheme = selected == null ? null : selected.getScheme();
+                if (!ContentResolver.SCHEME_CONTENT.equals(scheme) && !isOwnCacheFile(selected)) {
                     throw new IOException("The picker did not return an image URI.");
                 }
                 file = createTempImage(galleryDirectory());
                 copyImage(selected, file);
+                if (ContentResolver.SCHEME_FILE.equals(scheme)) {
+                    deleteImage(new File(selected.getPath()));
+                }
             }
 
             long size = file == null ? 0 : file.length();
@@ -225,6 +336,19 @@ public class ReceiptScannerPlugin extends Plugin {
         for (int index = 0; index < row.size(); index++) {
             if (index > 0) result.append(' ');
             result.append(row.get(index).getText());
+        }
+    }
+
+    /** The document scanner hands back a file in this app's cache; accept no other file URI. */
+    private boolean isOwnCacheFile(Uri uri) {
+        if (uri == null || !ContentResolver.SCHEME_FILE.equals(uri.getScheme()) || uri.getPath() == null) {
+            return false;
+        }
+        try {
+            String cache = getContext().getCacheDir().getCanonicalPath() + File.separator;
+            return new File(uri.getPath()).getCanonicalPath().startsWith(cache);
+        } catch (IOException error) {
+            return false;
         }
     }
 
