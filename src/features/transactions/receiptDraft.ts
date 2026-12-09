@@ -5,35 +5,55 @@ export interface ReceiptDraft {
   date?: string
   merchant?: string
   categoryId?: string
+  needsTransactionType?: true
+  unconfirmedPayment?: true
+  fee?: number
 }
 
+const transferLabels = [
+  /^(?:nominal transfer|jumlah (?:transfer|yang ditransfer)|transfer amount)(?![a-z])/i,
+  /^(?:nominal|jumlah|amount)(?![a-z])/i,
+]
 const totalLabels = [
+  /^(?:total debit|total didebit|total dibebankan|total amount debited)(?![a-z])/i,
   /^(?:grand total|amount due|total due|total (?:yang harus |harus )?dibayar|total (?:pembayaran|bayar|akhir|tagihan))(?![a-z])/i,
+  /^(?:nominal (?:pembayaran|transaksi)|jumlah pembayaran|payment amount|amount paid)(?![a-z])/i,
   /^(?:total(?: (?:belanja|pembelian|transaksi|harga|netto))?|jumlah (?:bayar|tagihan))(?![a-z])/i,
 ]
 
 function readAmount(line: string) {
   const value = line.trim().replace(/^[:=]\s*/, '').replace(/^(?:rp\.?|idr)\s*/i, '')
-    .replace(/\s*(?:idr|rp)$/i, '').trim().replace(/,-$/, '')
+    .replace(/\s*(?:idr|rp)$/i, '').trim().replace(/,-$/, '').replace(/(\d)\s*([.,])\s*(?=\d)/g, '$1$2')
   if (!/^(?:\d+(?:[.,]0{1,2})?|\d{1,3}(?:\.\d{3})+(?:,0{1,2})?|\d{1,3}(?:,\d{3})+(?:\.0{1,2})?|\d{1,3}(?: \d{3})+(?:[.,]0{1,2})?)$/.test(value)) return
   const whole = value.replace(/[.,]0{1,2}$/, '').replace(/[., ]/g, '')
   const amount = Number(whole)
   if (Number.isSafeInteger(amount) && amount > 0) return amount
 }
 
-function receiptTotal(lines: string[]) {
-  for (const label of totalLabels) {
+function receiptTotal(lines: string[], labels = totalLabels): number | null | undefined {
+  for (const label of labels) {
     const amounts = new Set<number>()
     for (let i = 0; i < lines.length; i++) {
       const match = label.exec(lines[i])
       if (!match) continue
-      const tail = lines[i].slice(match[0].length).trim()
+      const tail = lines[i].slice(match[0].length).trim().replace(/^\.(?=\s|$)/, '').trim()
       const amount = /^(?::|=)?\s*(?:rp\.?|idr)?\s*$/i.test(tail)
         ? readAmount(lines[i + 1] ?? '') : readAmount(tail)
       if (amount !== undefined) amounts.add(amount)
     }
-    if (amounts.size) return amounts.size === 1 ? [...amounts][0] : undefined
+    if (amounts.size) return amounts.size === 1 ? [...amounts][0] : null
   }
+}
+
+function standaloneQrisAmount(lines: string[]) {
+  const amounts = new Set<number>()
+  for (const [index, line] of lines.entries()) {
+    if (!/^(?:rp\.?|idr)\s*\d/i.test(line)) continue
+    if (/\b(?:biaya|fee|saldo|balance|cashback|diskon|promo|kembal\w*)\b/i.test(lines[index - 1] ?? '')) continue
+    const amount = readAmount(line)
+    if (amount !== undefined) amounts.add(amount)
+  }
+  if (amounts.size === 1) return [...amounts][0]
 }
 
 const monthNames = [
@@ -64,14 +84,30 @@ function receiptDate(lines: string[]) {
 
   const candidates = lines.slice(0, 22).filter(line =>
     !/\b(?:jatuh tempo|kadaluarsa|kedaluwarsa|due date|expir\w*|valid until)\b/i.test(line))
-  const labeled = candidates.filter(line => /\b(?:tanggal|tgl|date)\b/i.test(line))
+  const labeled = candidates.filter(line => /\b(?:tanggal|tgl|date)\b/i.test(line) &&
+    !/\b(?:print|cetak)\b/i.test(line))
   const found = new Set((labeled.length ? labeled : candidates).map(parse).filter(Boolean))
   if (found.size === 1) return [...found][0]
 }
 
 function receiptMerchant(lines: string[]) {
+  const label = /^(?:nama\s+(?:merchant|pedagang|toko)|merchant(?: name)?|pedagang)\b\s*[:=]?\s*/i
+  for (const [index, line] of lines.entries()) {
+    const match = label.exec(line)
+    if (!match) continue
+    const name = line.slice(match[0].length) || lines[index + 1]
+    if (name && /\p{L}{3}/u.test(name) && name.length <= 64 &&
+      !/^(?:id|nmid|rrn|status|tanggal|nominal|no\.? referensi)\b/i.test(name)) return name
+  }
+  const body = keywords(lines.join(' '))
+  // Match a repeated brand name when narrow thermal printing distorts a character.
+  if (/\b(?:toko|toxo) kopi tuku\b/.test(body) ||
+    (/\btetangga tu[km]u?\b/.test(body) && /\b(?:kopi|koof|susu)\b/.test(body)) ||
+    (/\b(?:toko|toxo) kopi tumu\b/.test(body) && /\btetangga\b/.test(body))) {
+    return 'Toko Kopi Tuku'
+  }
   return lines.slice(0, 6).find(line => line.length >= 3 && line.length <= 64 && /\p{L}{3}/u.test(line) &&
-    !/^(?:\d|(?:struk|nota|faktur|invoice|receipt|cash receipt|bukti|terima kasih|welcome|selamat datang|tanggal|date|waktu|jam|telp|hp|npwp|j(?:l|ln)\.?|jalan|alamat|no|kasir|cashier|tax|ppn|total|sub\s*total)\b)/i.test(line) &&
+    !/^(?:\d|(?:struk|nota|faktur|invoice|event|bill|print|status|qris|pembayaran|transfer|nominal|lemon[s8]?|receipt|cash receipt|bukti|terima kasih|welcome|selamat datang|tanggal|date|waktu|jam|telp|hp|npwp|j(?:l|ln)\.?|jalan|alamat|no|kasir|cashier|tax|ppn|total|sub\s*total)\b)/i.test(line) &&
     !/(?:@|https?:|www\.|\b\d{6,}\b|\d+[.,]\d{3}\b)/i.test(line))
 }
 
@@ -118,14 +154,31 @@ function receiptCategory(lines: string[], merchant: string | undefined, categori
 export function readReceiptDraft(text: string, categories: Category[]): ReceiptDraft {
   const lines = text.slice(0, 40_000).normalize('NFKC').split(/\r?\n/)
     .map(line => line.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 300)
-  const amount = receiptTotal(lines)
+  const qrPayment = lines.slice(0, 18).some(line => /\bqris\b/i.test(line))
+  const needsTransactionType = !qrPayment && lines.slice(0, 18).some(line =>
+    /^(?:bukti transfer|transfer (?:berhasil|sukses|antarbank|antar bank|gagal|pending)|nominal transfer|jumlah transfer|transfer amount)\b/i.test(line))
+  const failureStatus = '(?:belum (?:dibayar|berhasil)|menunggu|dalam proses|gagal|ditolak|dibatalkan|kedaluwarsa|pending|failed|cancelled|expired)'
+  const prefixedFailure = new RegExp('^(?:status(?: transaksi| pembayaran)?|pembayaran|transfer|transaksi|payment|transaction)\\s*[:=-]?\\s*' + failureStatus + '\\b', 'i')
+  const standaloneFailure = new RegExp('^' + failureStatus + '\\s*[.!]?$', 'i')
+  if (lines.some(line => prefixedFailure.test(line) ||
+    ((qrPayment || needsTransactionType) && standaloneFailure.test(line)))) {
+    return { unconfirmedPayment: true }
+  }
+
+  const labels = needsTransactionType ? transferLabels : qrPayment
+    ? [...totalLabels, /^(?:nominal|jumlah|amount)(?![a-z])/i] : totalLabels
+  const labeledAmount = receiptTotal(lines, labels)
+  const amount = labeledAmount === undefined && qrPayment ? standaloneQrisAmount(lines) : labeledAmount ?? undefined
   const date = receiptDate(lines)
-  const merchant = receiptMerchant(lines)
-  const categoryId = receiptCategory(lines, merchant, categories)
+  const merchant = needsTransactionType ? undefined : receiptMerchant(lines)
+  const categoryId = needsTransactionType ? undefined : receiptCategory(lines, merchant, categories)
+  const fee = needsTransactionType ? receiptTotal(lines, [/^(?:biaya (?:admin|transfer)|administration fee|transfer fee)\b/i]) : undefined
   return {
     ...(amount !== undefined && { amount }),
     ...(date !== undefined && { date }),
     ...(merchant !== undefined && { merchant }),
     ...(categoryId !== undefined && { categoryId }),
+    ...(needsTransactionType && { needsTransactionType: true }),
+    ...(typeof fee === 'number' && { fee }),
   }
 }

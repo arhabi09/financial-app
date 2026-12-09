@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
@@ -21,6 +22,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
@@ -28,6 +30,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @CapacitorPlugin(name = "ReceiptScanner")
@@ -170,7 +175,7 @@ public class ReceiptScannerPlugin extends Plugin {
                 if (task.isSuccessful()) {
                     scanInProgress = false;
                     JSObject response = new JSObject();
-                    response.put("text", task.getResult().getText());
+                    response.put("text", readVisualRows(task.getResult()));
                     call.resolve(response);
                 } else {
                     rejectScan(call, "Could not recognize receipt text.", "OCR_FAILED");
@@ -182,6 +187,44 @@ public class ReceiptScannerPlugin extends Plugin {
             getBridge().executeOnMainThread(
                 () -> rejectScan(call, "Could not recognize receipt text.", "OCR_FAILED")
             );
+        }
+    }
+
+    private static String readVisualRows(Text recognized) {
+        List<Text.Line> lines = new ArrayList<>();
+        for (Text.TextBlock block : recognized.getTextBlocks()) {
+            for (Text.Line line : block.getLines()) {
+                if (line.getBoundingBox() != null) lines.add(line);
+            }
+        }
+        if (lines.isEmpty()) return recognized.getText();
+        lines.sort(Comparator.comparingInt(line -> line.getBoundingBox().centerY()));
+
+        // ML Kit groups columns into different blocks. Join fragments by their physical row.
+        StringBuilder result = new StringBuilder();
+        List<Text.Line> row = new ArrayList<>();
+        Rect first = null;
+        for (Text.Line line : lines) {
+            Rect box = line.getBoundingBox();
+            if (first != null && box.centerY() - first.centerY()
+                > Math.max(3, Math.min(first.height(), box.height()) * 0.75f)) {
+                appendRow(result, row);
+                row.clear();
+                first = null;
+            }
+            if (first == null) first = box;
+            row.add(line);
+        }
+        appendRow(result, row);
+        return result.toString();
+    }
+
+    private static void appendRow(StringBuilder result, List<Text.Line> row) {
+        row.sort(Comparator.comparingInt(line -> line.getBoundingBox().left));
+        if (result.length() > 0) result.append('\n');
+        for (int index = 0; index < row.size(); index++) {
+            if (index > 0) result.append(' ');
+            result.append(row.get(index).getText());
         }
     }
 
