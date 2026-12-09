@@ -131,3 +131,17 @@ test('lets the user tap a likely total and fills the wallet and category used fo
   expect(screen.getByLabelText('Dompet asal')).toHaveValue('gopay')
   expect(screen.getByRole('button', { name: /Kategori Tagihan/ })).toBeVisible()
 })
+
+test('shows the scanned text so a misread receipt can be copied and reported', async () => {
+  vi.mocked(recognizeReceipt).mockResolvedValueOnce('TOKO KOPI TUKU\nTOTAL Rp 5e.000')
+  const user = userEvent.setup()
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+  renderApp('/transactions/new')
+  await screen.findByRole('button', { name: 'Pilih dari galeri' })
+  await user.upload(screen.getByTestId('receipt-gallery'), new File(['receipt'], 'receipt.png', { type: 'image/png' }))
+  await user.click(await screen.findByText('Lihat teks hasil scan'))
+  expect(screen.getByText(/TOTAL Rp 5e\.000/)).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Salin teks' }))
+  expect(writeText).toHaveBeenCalledWith('TOKO KOPI TUKU\nTOTAL Rp 5e.000')
+  expect(await screen.findByRole('button', { name: 'Teks disalin' })).toBeInTheDocument()
+})

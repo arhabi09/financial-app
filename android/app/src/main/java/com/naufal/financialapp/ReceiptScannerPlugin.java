@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
@@ -40,7 +41,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -302,41 +302,26 @@ public class ReceiptScannerPlugin extends Plugin {
     }
 
     private static String readVisualRows(Text recognized) {
-        List<Text.Line> lines = new ArrayList<>();
+        List<ReceiptRows.Line> lines = new ArrayList<>();
         for (Text.TextBlock block : recognized.getTextBlocks()) {
             for (Text.Line line : block.getLines()) {
-                if (line.getBoundingBox() != null) lines.add(line);
+                Point[] corners = line.getCornerPoints();
+                Rect box = line.getBoundingBox();
+                double[] xs;
+                double[] ys;
+                if (corners != null && corners.length == 4) {
+                    xs = new double[] { corners[0].x, corners[1].x, corners[2].x, corners[3].x };
+                    ys = new double[] { corners[0].y, corners[1].y, corners[2].y, corners[3].y };
+                } else if (box != null) {
+                    xs = new double[] { box.left, box.right, box.right, box.left };
+                    ys = new double[] { box.top, box.top, box.bottom, box.bottom };
+                } else {
+                    continue;
+                }
+                lines.add(new ReceiptRows.Line(line.getText(), xs, ys));
             }
         }
-        if (lines.isEmpty()) return recognized.getText();
-        lines.sort(Comparator.comparingInt(line -> line.getBoundingBox().centerY()));
-
-        // ML Kit groups columns into different blocks. Join fragments by their physical row.
-        StringBuilder result = new StringBuilder();
-        List<Text.Line> row = new ArrayList<>();
-        Rect first = null;
-        for (Text.Line line : lines) {
-            Rect box = line.getBoundingBox();
-            if (first != null && box.centerY() - first.centerY()
-                > Math.max(3, Math.min(first.height(), box.height()) * 0.75f)) {
-                appendRow(result, row);
-                row.clear();
-                first = null;
-            }
-            if (first == null) first = box;
-            row.add(line);
-        }
-        appendRow(result, row);
-        return result.toString();
-    }
-
-    private static void appendRow(StringBuilder result, List<Text.Line> row) {
-        row.sort(Comparator.comparingInt(line -> line.getBoundingBox().left));
-        if (result.length() > 0) result.append('\n');
-        for (int index = 0; index < row.size(); index++) {
-            if (index > 0) result.append(' ');
-            result.append(row.get(index).getText());
-        }
+        return lines.isEmpty() ? recognized.getText() : ReceiptRows.join(lines);
     }
 
     /** The document scanner hands back a file in this app's cache; accept no other file URI. */

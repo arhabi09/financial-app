@@ -184,6 +184,9 @@
     "manualAmount": "Enter receipt amount",
     "pickAmount": "The receipt amount is unclear. Pick the one that matches:",
     "pickAmountOption": "Use {{amount}}",
+    "showText": "Show scanned text",
+    "copyText": "Copy text",
+    "textCopied": "Text copied",
     "notDetected": "Enter manually",
     "apply": "Fill from receipt",
     "applied": "Draft filled from the photo. Check the details before saving."

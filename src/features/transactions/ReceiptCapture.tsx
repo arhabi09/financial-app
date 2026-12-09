@@ -31,6 +31,8 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
   const [manualAmount, setManualAmount] = useState('')
   const [transactionType, setTransactionType] = useState<TransactionType | ''>('')
   const [applied, setApplied] = useState(false)
+  const [scannedText, setScannedText] = useState('')
+  const [copied, setCopied] = useState(false)
   const native = Capacitor.getPlatform() === 'android'
 
   async function scan(read: () => Promise<string | null>) {
@@ -41,6 +43,8 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
     try {
       const text = await read()
       if (text === null) return
+      setScannedText(text.trim())
+      setCopied(false)
       setApplied(false)
       setManualAmount('')
       setTransactionType('')
@@ -173,5 +177,12 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
         setApplied(true)
       }}>{t('receipt.apply')}</Button>
     </div>}
+    {scannedText && !scanning && <details className="text-sm">
+      <summary className="cursor-pointer py-2 text-muted-foreground">{t('receipt.showText')}</summary>
+      <pre className="max-h-64 overflow-auto rounded-xl bg-muted p-3 font-mono text-xs whitespace-pre-wrap">{scannedText}</pre>
+      <Button type="button" variant="outline" className="mt-2 h-11" onClick={() => {
+        void navigator.clipboard?.writeText(scannedText).then(() => setCopied(true), () => {})
+      }}>{t(copied ? 'receipt.textCopied' : 'receipt.copyText')}</Button>
+    </details>}
   </section>
 }

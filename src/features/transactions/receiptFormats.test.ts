@@ -37,12 +37,10 @@ test('reads a clean MR.DIY receipt with a tax-inclusive total and e-wallet payme
   })
 })
 
-test('offers likely totals when slashed zeros make the MR.DIY total disagree with its payment', () => {
+test('settles misread MR.DIY zeros with the included PPN when total and payment disagree', () => {
   const draft = read(mrDiyWebOcr)
-  expect(draft).toMatchObject({ date: '2026-12-09', merchant: 'MR.DIY', categoryId: 'default-shopping', payment: 'gopay' })
-  expect(draft.amount).toBeUndefined()
-  expect(draft.amountCandidates?.[0]).toBe(120000)
-  expect(draft.amountCandidates).toEqual(expect.arrayContaining([129806, 128006]))
+  expect(draft).toMatchObject({ amount: 120000, date: '2026-12-09', merchant: 'MR.DIY', categoryId: 'default-shopping', payment: 'gopay' })
+  expect(draft.amountCandidates).toBeUndefined()
 })
 
 test.each<[string, string[], Record<string, unknown>]>([
@@ -156,9 +154,9 @@ const mrDiyMlKit = [
   'WEBSITE: WwW. MRDIY . COM/ID', 'Yuk, Bantu MR.DIY neningkatkan kualitas', 'pelayanani',
 ]
 
-test('reads ML Kit text of the MR.DIY photo despite letters for zeros and a dropped payment digit', () => {
+test('reads ML Kit text of the MR.DIY photo by checking the total against its included PPN', () => {
   expect(read(mrDiyMlKit)).toEqual({
-    amountCandidates: [120000, 128000], date: '2026-12-09', merchant: 'MR.DIY', categoryId: 'default-shopping', payment: 'gopay',
+    amount: 120000, date: '2026-12-09', merchant: 'MR.DIY', categoryId: 'default-shopping', payment: 'gopay',
   })
 })
 
@@ -166,3 +164,26 @@ test('reads a zero printed as a letter but never offers a truncated figure as th
   expect(read(['TOKO MAJU', 'TOTAL Rp 45.00o'])).toMatchObject({ amount: 45000 })
   expect(read(['TOKO MAJU', 'GOPAY Rp 45.90'])).toEqual({ merchant: 'TOKO MAJU', payment: 'gopay' })
 })
+
+// Money lines ML Kit returned for tilted and skewed photos of the MR.DIY receipt.
+test.each([
+  ['tilted 4° clockwise', ['MR.D.I.Y.', 'Total Incl. PPN Rp 128.00e', 'GO MOBILE (E-WALLET) Rp 120.000', 'PPN included in total Rp 11. 892', '89-12- 26 18:10 SH81 GT6603 T1 ROe0040842']],
+  ['seen in perspective', ['MR.D.L.Y.', 'Total Incl. PPN Rp 128.008', 'PPN included in total Rp 11.892', '89-12- 26 18:10 SHB1 GT6603 T1 ROB0940842']],
+  ['blurred', ['MR.0.1.Y.', 'Total Incl. PPN Rp 120. eee', 'G0-MOBILE (E-WALLET) Rp 120.e0e', 'PPN included in total Rp 11.892', 'e9-12-26 18:1e SHe1 GT6803 T1 ROe040842']],
+])('reads the MR.DIY total from a photo %s', (_, lines) => {
+  expect(read(lines)).toMatchObject({ amount: 120000, date: '2026-12-09' })
+})
+
+test('checks a total that excludes tax against subtotal plus tax and service', () => {
+  expect(read(['RESTO SEDERHANA', 'Subtotal 63.637', 'Service 5% 3.182', 'PB1 10% 6.682', 'Total 73.5e1'])).toMatchObject({ amount: 73501 })
+  expect(read(['RESTO SEDERHANA', 'Subtotal 100.000', 'PB1 10% 10.000', 'Total 116.000'])).toMatchObject({ amount: 110000 })
+})
+
+test('does not read a tax number as a date from the future', () => {
+  expect(read(['TOKO MAJU', 'NPWP 05.573.130', 'TOTAL 25.000']).date).toBeUndefined()
+})
+
+test.each(['GO MOBILE (E-WALLET) Rp 120.000', 'G0- MCBILE (E-WALLET) Rp 120.000', 'G0- MC8ILE (E- WALLET) Rp 120.000'])(
+  'recognises GoPay when OCR splits or misreads GO-MOBILE: %s',
+  line => expect(read(['MR.D.I.Y.', 'Total Incl. PPN Rp 120.000', line])).toMatchObject({ amount: 120000, payment: 'gopay' }),
+)

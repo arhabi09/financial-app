@@ -26,7 +26,7 @@ const transferLabels = [
 ]
 const totalLabels = [
   /^(?:total debit|total didebit|total dibebankan|total amount debited)(?![a-z])/i,
-  /^(?:grand total|amount due|total due|total (?:yang harus |harus )?dibayar|total (?:pembayaran|bayar|akhir|tagihan))(?![a-z])/i,
+  /^(?:grand total|amount due|total due|total (?:yang (?:harus )?|harus )?dibayar|total (?:pembayaran|bayar|akhir|tagihan|pesanan))(?![a-z])/i,
   /^(?:nominal (?:pembayaran|transaksi)|jumlah pembayaran|payment amount|amount paid)(?![a-z])/i,
   /^(?:total(?: (?:belanja|pembelian|transaksi|harga|netto))?|jumlah (?:bayar|tagihan))(?![a-z])/i,
 ]
@@ -35,7 +35,7 @@ const itemCountTotal = /^total (?:items?|item\(s\)|qty)\s*[:=]?\s*\d{1,3}(?=\s+\
 
 // Bank-specific tenders come before the generic debit and credit labels.
 const tenders: [ReceiptPayment, RegExp][] = [
-  ['gopay', /^(?:g[o0]-?pay|g[o0]-?m[o0c]bile)(?![a-z])/i],
+  ['gopay', /^(?:g[o0][- ]*pay|g[o0][- ]*m[o0c][b8]ile)(?![a-z])/i],
   ['ovo', /^ovo(?![a-z])/i],
   ['dana', /^dana(?![a-z])/i],
   ['shopeepay', /^shopee ?pay(?![a-z])/i],
@@ -50,7 +50,7 @@ const tenders: [ReceiptPayment, RegExp][] = [
   ['cash', /^(?:bayar )?(?:uang )?(?:tunai|cash)(?![a-z])/i],
 ]
 const paymentWords: [ReceiptPayment, RegExp][] = [
-  ['gopay', /\b(?:g[o0] ?pay|g[o0] ?m[o0c]bile)\b/], ['ovo', /\bovo\b/], ['dana', /\bdana\b/],
+  ['gopay', /\b(?:g[o0][- ]*pay|g[o0][- ]*m[o0c][b8]ile)\b/], ['ovo', /\bovo\b/], ['dana', /\bdana\b/],
   ['shopeepay', /\bshopee ?pay\b/], ['linkaja', /\blink ?aja\b/], ['qris', /\bqris\b/],
   ['bca', /\bbca\b/], ['mandiri', /\bmandiri\b/], ['bri', /\b(?:bri|brizzi)\b/], ['bni', /\bbni\b/],
   ['debit', /\bdebit\b/], ['credit', /\b(?:kredit|credit)\b/], ['cash', /\b(?:tunai|cash)\b/],
@@ -105,6 +105,11 @@ const brands: { name: string; pattern: RegExp; hint: HintKey; platform?: true }[
   { name: 'Toko Kopi Tuku', pattern: /\b(?:toko|toxo) kopi tu[km]u\b|\btetangga tu[km]u\b/, hint: 'food' },
   { name: 'GoFood', pattern: /\bgo ?food\b/, hint: 'food', platform: true },
   { name: 'GrabFood', pattern: /\bgrab ?food\b/, hint: 'food', platform: true },
+  { name: 'GoRide', pattern: /\bgo ?ride\b/, hint: 'transport' },
+  { name: 'GoCar', pattern: /\bgo ?car\b/, hint: 'transport' },
+  { name: 'GrabBike', pattern: /\bgrab ?bike\b/, hint: 'transport' },
+  { name: 'GrabCar', pattern: /\bgrab ?car\b/, hint: 'transport' },
+  { name: 'TikTok Shop', pattern: /\btik ?tok\b/, hint: 'shopping', platform: true },
   { name: 'ShopeeFood', pattern: /\bshopee ?food\b/, hint: 'food', platform: true },
   { name: 'Pertamina', pattern: /\bpertamina\b/, hint: 'transport' },
   { name: 'Shell', pattern: /\bshell\b/, hint: 'transport' },
@@ -131,8 +136,10 @@ function cleanAmount(line: string) {
 }
 
 function readAmount(line: string) {
-  const value = cleanAmount(line)
-  if (!/^(?:\d+(?:[.,]0{1,2})?|\d{1,3}(?:\.\d{3})+(?:,0{1,2})?|\d{1,3}(?:,\d{3})+(?:\.0{1,2})?|\d{1,3}(?: \d{3})+(?:[.,]0{1,2})?)$/.test(value)) return
+  // Small raised cents can merge into the last group: "Rp758.760,00" read as "758.760000".
+  const value = cleanAmount(line).replace(/^(\d{1,3}(?:[.,]\d{3})+?)0{1,3}$/, '$1')
+  // A last group shorter than three digits is cents even when OCR turned ",00" into ".00".
+  if (!/^(?:\d+(?:[.,]0{1,2})?|\d{1,3}(?:\.\d{3})+(?:[.,]0{1,2})?|\d{1,3}(?:,\d{3})+(?:[.,]0{1,2})?|\d{1,3}(?: \d{3})+(?:[.,]0{1,2})?)$/.test(value)) return
   const whole = value.replace(/[.,]0{1,2}$/, '').replace(/[., ]/g, '')
   const amount = Number(whole)
   if (Number.isSafeInteger(amount) && amount > 0) return amount
@@ -274,6 +281,78 @@ function decideAmount(totals: number[], tender: Tender): { amount?: number; cand
   return {}
 }
 
+/** Amount printed at the end of a line, as in "PPN included in total Rp 11.892". */
+function trailingAmount(line: string, read = readAmount) {
+  const match = /(?:(?:rp\.?|idr)\s*)?\d(?:[\d.,oOeEaQD@]|[.,] (?=\d))*$/i.exec(line)
+  return match ? read(match[0]) : undefined
+}
+
+/** Every plausible reading of an amount whose zeros OCR may have misread, or that lost a digit. */
+function readings(value: number) {
+  const variants = (amount: number) => {
+    const digits = [...String(amount)]
+    const spots = digits.flatMap((digit, index) => index > 0 && '689'.includes(digit) ? [index] : []).slice(-5)
+    const found = new Set<number>()
+    for (let mask = 0; mask < 1 << spots.length; mask++) {
+      const copy = [...digits]
+      spots.forEach((spot, bit) => { if (mask & (1 << bit)) copy[spot] = '0' })
+      found.add(Number(copy.join('')))
+    }
+    return [...found]
+  }
+  return [...variants(value), ...(value < 1_000_000 ? variants(value * 10) : [])]
+}
+
+const taxName = /\b(?:ppn|pb1|pajak|tax|vat)\b/i
+const includedWord = /\b(?:incl\w*|termasuk|sudah)\b/i
+
+/** Tax that the total already includes, which rarely has zeros for OCR to misread. */
+function includedTax(lines: string[]) {
+  for (const [index, line] of lines.entries()) {
+    if (!taxName.test(line) || !includedWord.test(line) || /^(?:sub ?)?total\b/i.test(line)) continue
+    const amount = trailingAmount(line) ?? readAmount(lines[index + 1] ?? '')
+    if (amount !== undefined) return amount
+  }
+}
+
+/** Subtotal plus the tax and service printed under it, when the total excludes them. */
+function summedTotal(lines: string[]) {
+  const subtotal = labeledAmounts(lines, [/^sub ?total(?![a-z])/i])
+  if (subtotal.length !== 1) return
+  const extras = lines
+    .filter(line => /^(?:ppn|pb1|pajak(?: resto)?|tax|vat|service(?: charge)?|svc|biaya layanan)\b/i.test(line) && !includedWord.test(line))
+    .map(line => trailingAmount(line))
+  if (!extras.length || extras.some(amount => amount === undefined)) return
+  return subtotal[0] + extras.reduce<number>((sum, amount) => sum + amount!, 0)
+}
+
+type Reading = { value: number; weight: number }
+
+/**
+ * Checks the total against the receipt's own arithmetic. Each figure that could be the total
+ * votes for its readings that agree with the included tax or with subtotal plus tax; a figure
+ * read as printed counts double, and the labelled total and payment count double again.
+ */
+function checkedAmount(lines: string[], figures: Reading[]): { amount?: number; candidates?: number[] } | undefined {
+  const tax = includedTax(lines)
+  const sum = tax === undefined ? summedTotal(lines) : undefined
+  if (tax === undefined && sum === undefined) return
+  const agrees = (total: number) => tax !== undefined
+    ? [10, 11, 12].some(rate => Math.abs(total * rate / (100 + rate) - tax) <= 1)
+    : total === sum
+  const votes = new Map<number, number>()
+  for (const { value, weight } of figures) {
+    for (const reading of new Set(readings(value))) {
+      if (agrees(reading)) votes.set(reading, (votes.get(reading) ?? 0) + weight * (reading === value ? 2 : 1))
+    }
+  }
+  // Rupiah totals end in whole hundreds, so an odd reading only wins when no round one agrees.
+  const round = [...votes].filter(([value]) => value % 100 === 0)
+  const ranked = (round.length ? round : [...votes]).sort((a, b) => b[1] - a[1])
+  if (ranked.length === 1 || (ranked.length > 1 && ranked[0][1] > ranked[1][1])) return { amount: ranked[0][0] }
+  if (ranked.length) return { candidates: ranked.map(([value]) => value) }
+}
+
 function unique(values: number[]) {
   return values.filter((value, index) => value > 0 && values.indexOf(value) === index)
 }
@@ -285,7 +364,8 @@ const monthNames = [
 ]
 
 function isoDate(year: number, month: number, day: number) {
-  if (year < 100) year += 2000
+  // A two-digit year from the future is more likely a tax or reference number.
+  if (year < 100) year += year + 2000 > new Date().getFullYear() + 1 ? 1900 : 2000
   if (year < 1900 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31) return
   const parsed = new Date(Date.UTC(year, month - 1, day))
   if (parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day) return parsed.toISOString().slice(0, 10)
@@ -293,6 +373,7 @@ function isoDate(year: number, month: number, day: number) {
 
 /** Reads a two-digit day or month, repairing a leading zero that OCR misread only if needed. */
 function datePart(text: string, max: number) {
+  text = text.replace(/[oOeEaQD@]/, '0')
   const value = Number(text)
   if (value >= 1 && value <= max) return value
   if (text.length === 2 && '689'.includes(text[0])) return Number(text[1])
@@ -300,7 +381,7 @@ function datePart(text: string, max: number) {
 }
 
 function parseDate(line: string) {
-  const numeric = /\b(\d{1,2}) ?[-/.] ?(\d{1,2}) ?[-/.] ?((?:19|20)\d{2}|\d{2})\b/.exec(line)
+  const numeric = /(?<![a-z\d])([\doOeEaQD@]?\d) ?[-/.] ?([\doOeEaQD@]?\d) ?[-/.] ?((?:19|20)\d{2}|\d{2})\b/i.exec(line)
   if (numeric) {
     const date = isoDate(Number(numeric[3]), datePart(numeric[2], 12), datePart(numeric[1], 31))
     if (date) return date
@@ -314,6 +395,14 @@ function parseDate(line: string) {
   }
   const iso = /\b((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(line)
   if (iso) return isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))
+  // m-BCA prints "07/12 10:22:11" without a year: the latest such day that is not in the future.
+  const yearless = /^(\d{2})\/(\d{2}) \d{2}:\d{2}/.exec(line)
+  if (yearless) {
+    const now = new Date()
+    const date = isoDate(now.getFullYear(), Number(yearless[2]), Number(yearless[1]))
+    if (date && date > now.toISOString().slice(0, 10)) return isoDate(now.getFullYear() - 1, Number(yearless[2]), Number(yearless[1]))
+    return date
+  }
 }
 
 function receiptDate(lines: string[]) {
@@ -338,18 +427,38 @@ function findBrand(lines: string[]): Brand | undefined {
     brands.find(brand => brand.pattern.test(body))
 }
 
-function receiptMerchant(lines: string[], brand: Brand | undefined) {
-  const label = /^(?:nama\s+(?:merchant|pedagang|toko)|merchant(?: name)?|pedagang)\b\s*[:=]?\s*/i
-  for (const [index, line] of lines.entries()) {
-    const match = label.exec(line)
+/** Drops words of a bank watermark ("Danamon", "A member of MUFG") that OCR mixed into a line. */
+function withoutWatermark(text: string) {
+  return text.split(' ').filter(word =>
+    !/^(?:\(?o\)?|\(o\w*|[a-z]?[hmn]?ufg|\w*ber(?:o[ft])?|o[ft]|a?[mn][ec][mn]b\w*|amer|aoemb|dan\w*|da|d|u|nar\w*)$/i.test(word))
+    .join(' ').trim()
+}
+
+function receiptMerchant(lines: string[], brand: Brand | undefined, watermarked: boolean) {
+  const label = /^(?:nama\s+(?:merchant|pedagang|toko)|merchant(?: tujuan| name)?|pedagang|(?:di)?bayar ke|toko\s*:)\s*[:=]?\s*/i
+  // An order summary names the seller as "Toko <name>" below its heading; on top it is the shop's own name.
+  const sellerLabel = /^toko\s+(?=\p{L}{3})/iu
+  const otherField = /^(?:id|nmid|rrn|pan|status|tanggal|nominal|no\b\.?|acquirer|terminal|reff?)\b/i
+  const clean = (text: string) => watermarked ? withoutWatermark(text) : text
+  const usable = (name: string) => /\p{L}{3}/u.test(name) && name.length <= 64 && !/\d{4}/.test(name) && !otherField.test(name)
+  for (const [index, text] of lines.entries()) {
+    const line = clean(text)
+    const match = label.exec(line) ?? (index >= 2 || brand?.platform ? sellerLabel.exec(line) : null)
     if (!match) continue
-    const name = line.slice(match[0].length) || lines[index + 1]
-    if (name && /\p{L}{3}/u.test(name) && name.length <= 64 &&
-      !/^(?:id|nmid|rrn|status|tanggal|nominal|no\.? referensi)\b/i.test(name)) return name
+    const rest = clean(line.slice(match[0].length))
+    if (usable(rest)) return rest
+    if (otherField.test(rest)) continue
+    // The value sits on its own line; a watermark can push it a few lines away from its label.
+    for (const offset of [1, 2, 3, -1, -2]) {
+      const name = clean(lines[index + offset] ?? '')
+      if (usable(name) && !label.exec(name)) return name
+    }
   }
   if (brand && !brand.platform) return brand.name
   const candidates = lines.slice(0, 6).filter(line => line.length >= 3 && line.length <= 64 && /\p{L}{3}/u.test(line) &&
-    !/^(?:\d|(?:struk|nota|faktur|invoice|event|bill|print|status|qris|pembayaran|transfer|nominal|lemon[s8]?|receipt|cash receipt|bukti|terima kasih|welcome|selamat datang|tanggal|date|waktu|jam|telp|hp|npwp|j(?:l|ln)\.?|jalan|alamat|no|kasir|cashier|tax|ppn|total|sub\s*total|pesanan|order|detail|selesai|berhasil|sukses)\b)/i.test(line) &&
+    !/^(?:\d|(?:struk|nota|faktur|invoice|event|bill|print|status|qris|pembayaran|transfer|nominal|lemon[s8]?|receipt|cash receipt|bukti|terima kasih|welcome|selamat datang|tanggal|date|waktu|jam|telp|hp|npwp|j(?:l|ln)\.?|jalan|alamat|no|kasir|cashier|tax|ppn|total|sub\s*total|pesanan|order|detail|rincian|ringkasan|selesai|berhasil|sukses)\b)/i.test(line) &&
+    // The app's own name heads its receipts; the restaurant or service follows.
+    !/^(?:gojek|grab|tiktok|tik tok|shopee|blu|mybca|m-bca|danamon)$/i.test(line) &&
     !/(?:@|https?:|www\.|\b\d{6,}\b|\d+[.,]\d{3}\b)/i.test(line) &&
     !brands.some(entry => entry.platform && entry.pattern.test(keywords(line))))
   // A company's legal name usually follows its trading name.
@@ -414,7 +523,20 @@ export function readReceiptDraft(text: string, categories: Category[]): ReceiptD
   const labels = needsTransactionType ? transferLabels : qrPayment
     ? [...totalLabels, /^(?:nominal|jumlah|amount)(?![a-z])/i, itemCountTotal] : [...totalLabels, itemCountTotal]
   const tender: Tender = needsTransactionType ? {} : receiptTender(lines)
-  let { amount, candidates } = decideAmount(labeledAmounts(lines, labels), tender)
+  const totals = labeledAmounts(lines, labels)
+  let { amount, candidates } = decideAmount(totals, tender)
+  if (!needsTransactionType) {
+    const figures: Reading[] = [
+      ...totals.map(value => ({ value, weight: 2 })),
+      ...(tender.paid !== undefined ? [{ value: tender.paid, weight: 2 }] : []),
+      ...lines.flatMap(line => {
+        const value = trailingAmount(line, readLooseAmount)
+        return value === undefined ? [] : [{ value, weight: 1 }]
+      }),
+    ]
+    const checked = checkedAmount(lines, figures)
+    if (checked) ({ amount, candidates } = checked)
+  }
   if (amount === undefined && !candidates && (qrPayment || needsTransactionType)) {
     const standalone = standaloneAmounts(lines)
     if (standalone.length === 1) amount = standalone[0]
@@ -422,7 +544,7 @@ export function readReceiptDraft(text: string, categories: Category[]): ReceiptD
   }
   const date = receiptDate(lines)
   const brand = needsTransactionType ? undefined : findBrand(lines)
-  const merchant = needsTransactionType ? undefined : receiptMerchant(lines, brand)
+  const merchant = needsTransactionType ? undefined : receiptMerchant(lines, brand, /\b(?:mufg|danamon)\b/i.test(text))
   const categoryId = needsTransactionType ? undefined : receiptCategory(lines, merchant, brand?.hint, categories)
   const fee = needsTransactionType ? labeledAmounts(lines, [/^(?:biaya (?:admin|transfer)|administration fee|transfer fee)\b/i]) : []
   return {
@@ -431,7 +553,8 @@ export function readReceiptDraft(text: string, categories: Category[]): ReceiptD
     ...(date !== undefined && { date }),
     ...(merchant !== undefined && { merchant }),
     ...(categoryId !== undefined && { categoryId }),
-    ...(tender.payment !== undefined && { payment: tender.payment }),
+    // "Dana" can be a fragment of a Danamon watermark rather than the DANA wallet.
+    ...(tender.payment !== undefined && !(tender.payment === 'dana' && /danamon/i.test(text)) && { payment: tender.payment }),
     ...(needsTransactionType && { needsTransactionType: true }),
     ...(fee.length === 1 && { fee: fee[0] }),
   }
