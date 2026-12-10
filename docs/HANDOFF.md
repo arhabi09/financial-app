@@ -6,14 +6,16 @@ Diperbarui 10 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan
 
 | Bagian | Status saat dicek |
 | --- | --- |
-| GitHub `main` | `a9bfb9e` sudah memuat [PR #19](https://github.com/arhabi09/financial-app/pull/19): transaksi berulang, daftar Jatuh tempo, dan pengingat notifikasi Android; serta [PR #20](https://github.com/arhabi09/financial-app/pull/20): barang di struk masuk ke catatan dengan format `Toko: barang1, barang2`. |
-| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) menyajikan bundle `index-Dta7PZ0s.js` dari `a9bfb9e`, dideploy 9 Desember 2026. Aturan Firestore untuk koleksi `recurring` dan `recurringDue` dideploy di hari yang sama. |
-| APK pengguna | Versi **1.10**, `versionCode 11`, paket `com.naufal.financialapp`, dibangun dari `a9bfb9e`. Sertifikat rilis sama dengan 1.6–1.9 (SHA-256 `330eb60b…c4d401f1`). File berada di `android/app/build/outputs/apk/release/financial-app.apk` pada checkout utama. APK 1.6–1.9 disimpan di sebelahnya sebagai `financial-app-1.6.apk` sampai `financial-app-1.9.apk`. |
-| Kandidat rilis | Catatan barang dari struk sudah dicek di HP fisik dengan APK uji 1.10-uji. Notifikasi pengingat transaksi berulang belum dicek di HP fisik. Target tabungan (fitur 3 di spec) ditunda. Rilis berikutnya memakai `versionCode 12`. |
+| GitHub `main` | `6638d4a` memuat [PR #23](https://github.com/arhabi09/financial-app/pull/23) untuk Target Tabungan pribadi dan [PR #22](https://github.com/arhabi09/financial-app/pull/22) untuk penyamaran struk dan Gemini di varian Android `aiTest`. |
+| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) menyajikan bundle `index-BEW5OC43.js` dari `6638d4a` sejak 10 Desember 2026. Aturan Firestore untuk `goals` dan dompet `savings` dipublikasikan lebih dulu. Bundle live diverifikasi di halaman utama, `/budgets?tab=goals`, dan `/goals/new`. |
+| APK pengguna | **1.12**, `versionCode 13`, paket `com.naufal.financialapp`. APK bertanda tangan ada di `android/app/build/outputs/apk/release/financial-app.apk` pada checkout utama. Sertifikatnya cocok dengan 1.11 (SHA-256 `330eb60b…c4d401f1`). APK 1.11 tersimpan sebagai `financial-app-1.11.apk`. |
+| Verifikasi 1.12 | 236 tes aplikasi dan 40 tes emulator Firestore lulus. Bundle di APK cocok dengan build web produksi. Target Tabungan dan notifikasi pengingat transaksi berulang masih perlu dicek di HP fisik. Nomor kode berikutnya `versionCode 14`. |
 | Scan ulang dengan Gemini | Tersedia di APK uji Android varian `aiTest`. Uji penyamaran dan panggilan Gemini sudah dicoba di HP fisik sebelum penyederhanaan pratinjau. Rilis keluarga masih memerlukan App Check produksi. |
 | Checkout | Untuk rilis, mulai dari worktree bersih yang berbasis `origin/main`. |
 
 PR #12 diuji dengan foto asli struk Toko Kopi Tuku. Hasilnya **Rp50.000**, **6 Maret 2024**, **Toko Kopi Tuku**, dan kategori **Makanan & Minuman**. OCR browser juga diuji dengan gambar sintetis bukti bayar QRIS, transfer bank, QRIS pending, minimarket, SPBU, dan token listrik. Tiga kasus pembayaran dan transfer diuji lagi lewat galeri emulator Android. Build web, build debug Android, unit test Android, dan 125 tes aplikasi lulus. Verifikasi berikutnya setelah rilis adalah mencoba galeri dan kamera dengan APK bertanda tangan di HP fisik.
+
+SHA-256 file APK 1.12 adalah `23e8da8d9940ffa273ac03c580329f60ab90d3bfdc233e2aee0520573167aeb7`.
 
 ## Yang sudah dikerjakan
 
@@ -22,12 +24,13 @@ PR #12 diuji dengan foto asli struk Toko Kopi Tuku. Hasilnya **Rp50.000**, **6 M
 | Fondasi | React 19, TypeScript, Vite, Tailwind, Capacitor Android, Firebase Auth dan Firestore. UI Bahasa Indonesia dan Inggris, dengan format Rupiah. |
 | Transaksi pribadi | Pemasukan, pengeluaran, dan transfer antardompet, termasuk biaya admin. Ada dompet, kategori, pencarian, filter, validasi saldo, serta antrean sinkronisasi untuk pencatatan pribadi. |
 | Anggaran dan Ringkasan | Anggaran mingguan, bulanan, atau tanggal khusus. Ringkasan bulanan dan tahunan dengan detail Saldo Akhir, Pemasukan, dan Pengeluaran. |
+| Target Tabungan | **Anggaran → Target** menautkan satu target pribadi ke satu dompet Tabungan. Progres mengikuti saldo dompet. Detail menampilkan saran setoran, estimasi, serta riwayat transfer. Setoran bisa langsung dicatat atau dijadwalkan. Membuat, mengubah, menyelesaikan, atau menghapus target memerlukan koneksi. |
 | Akun dan keluarga | Daftar dan masuk via email/password, Google Sign-In dan tautkan akun Google. Dompet Keluarga punya beberapa sumber dana serta akses berbasis peran. |
 | Migrasi dan saldo | Impor XLSX rekap Famfina dengan pratinjau dan deteksi duplikat. Rekonsiliasi saldo mencatat selisih sebagai penyesuaian yang memengaruhi saldo dompet dan riwayat. |
 | Tampilan | Desain Kantong mobile-first, tema terang/gelap/sistem, navigasi bawah di ponsel dan sidebar di desktop. |
 | Scan struk | Kamera dan galeri, Google ML Kit lokal di Android, Tesseract lokal dengan aset dari Hosting di web. Draf bisa diisi dari total, tanggal, merchant, dan saran kategori. PR #12 menambah input nominal manual saat OCR kurang jelas, pemisahan nominal dan biaya transfer, serta penanganan pembayaran pending/gagal. |
 
-Mulai dari `src/app/router.tsx` untuk navigasi dan `src/features/` untuk fitur. Alur scan ada di `src/features/transactions/ReceiptCapture.tsx`, parsing nominal dan kategori di `receiptDraft.ts`, OCR web di `receiptOcr.ts`, serta plugin Android di `android/app/src/main/java/com/naufal/financialapp/ReceiptScannerPlugin.java`. Aturan akses dan indeks ada di `firestore.rules` dan `firestore.indexes.json`.
+Mulai dari `src/app/router.tsx` untuk navigasi dan `src/features/` untuk fitur. Alur scan ada di `src/features/transactions/ReceiptCapture.tsx`, parsing nominal dan kategori di `receiptDraft.ts`, OCR web di `receiptOcr.ts`, serta plugin Android di `android/app/src/main/java/com/naufal/financialapp/ReceiptScannerPlugin.java`. Kode Target Tabungan ada di `src/features/goals/` dan data memakai `users/{uid}/goals/{walletId}`. Aturan akses dan indeks ada di `firestore.rules` dan `firestore.indexes.json`.
 
 ## Siapkan worktree rilis
 
