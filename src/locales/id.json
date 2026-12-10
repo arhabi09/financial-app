@@ -1,5 +1,6 @@
 {
   "nav": {
+    "label": "Navigasi utama",
     "addShort": "Tambah",
     "summary": "Ringkasan",
     "transactions": "Transaksi",
@@ -141,6 +142,7 @@
       "cash": "Tunai",
       "bank": "Rekening bank",
       "ewallet": "Dompet digital",
+      "savings": "Tabungan",
       "other": "Lain-lain",
       "income": "Pemasukan",
       "expense": "Pengeluaran"
@@ -568,5 +570,52 @@
     "notifySoon_one": "Besok: {{name}}",
     "notifySoon_other": "{{count}} hari lagi: {{name}}",
     "notifyBody": "{{amount}} · buka Kantong untuk mencatat"
+  },
+  "goals": {
+    "navigation": "Anggaran dan target",
+    "tab": "Target",
+    "title": "Target tabungan",
+    "add": "Tambah target",
+    "edit": "Edit target",
+    "name": "Nama target",
+    "amount": "Nominal target",
+    "deadline": "Tenggat",
+    "deadlineOptional": "Tenggat (opsional)",
+    "wallet": "Dompet Tabungan",
+    "newWallet": "Buat dompet Tabungan baru",
+    "walletName": "Nama dompet (opsional)",
+    "save": "Simpan target",
+    "invalid": "Isi nama, nominal positif, dan tenggat yang sesuai.",
+    "saveFailed": "Target gagal disimpan. Pastikan dompetnya masih tersedia dan coba lagi.",
+    "onlineRequired": "Sambungkan ke internet untuk menyimpan perubahan target.",
+    "empty": "Belum ada target tabungan.",
+    "ofTarget": "dari {{amount}}",
+    "progress": "Progres target",
+    "walletTypeLocked": "Tipe dompet terkunci selama masih ditautkan ke target.",
+    "walletArchiveLocked": "Selesaikan atau hapus target untuk mengarsipkan dompet.",
+    "walletUnavailable": "Dompet target tidak tersedia.",
+    "missing": "Target tidak ditemukan.",
+    "monthly": "Saran setoran per bulan",
+    "estimate": "Perkiraan tercapai",
+    "noEstimate": "Belum bisa diperkirakan",
+    "shortfall": "Kurang {{amount}} dari rencana saat ini.",
+    "reached": "Selamat, target tercapai!",
+    "deposit": "Setor",
+    "recurringDeposit": "Atur setoran rutin",
+    "history": "Riwayat setoran dan penarikan",
+    "depositEntry": "Setoran",
+    "withdrawal": "Penarikan",
+    "noHistory": "Belum ada transfer untuk target ini.",
+    "raise": "Naikkan nominal target",
+    "complete": "Tandai selesai",
+    "delete": "Hapus target",
+    "deleteBody": "Dompet dan riwayat transaksinya tetap tersimpan.",
+    "status": {
+      "active": "Berjalan",
+      "onTrack": "Sesuai rencana",
+      "behind": "Tertinggal",
+      "reached": "Tercapai",
+      "completed": "Selesai"
+    }
   }
 }

@@ -1,6 +1,6 @@
 import { buildDefaultCategories } from '../defaults'
-import { DEFAULT_PROFILE, type CollectionRepo, type DataStore, type LedgerChange, type LedgerRepo, type LedgerSnapshot, type ProfileRepo, type RejectedLedgerChange } from '../store'
-import type { Transaction, UserProfile, Wallet } from '../types'
+import { DEFAULT_PROFILE, type CollectionRepo, type DataStore, type LedgerChange, type LedgerRepo, type LedgerSnapshot, type ProfileRepo, type RejectedLedgerChange, type SavingsGoalIdentity } from '../store'
+import type { SavingsGoal, Transaction, UserProfile, Wallet } from '../types'
 
 const clone = <T>(value: T): T => structuredClone(value)
 
@@ -136,6 +136,23 @@ export function createMemoryStore(opts: { pending?: boolean } = {}): DataStore {
   const categories = createCollection<import('../types').Category>()
   const wallets = createCollection<Wallet>()
   const transactions = createLedger(error => errorHandlers.forEach(handler => handler(error)))
+  const goals = createCollection<SavingsGoal>()
+  const goalsBeingWritten = new Set<string>()
+
+  async function writeGoal(goal: SavingsGoalIdentity, write: () => Promise<void>) {
+    if (goalsBeingWritten.has(goal.id)) throw new Error('A goal update is in progress')
+    goalsBeingWritten.add(goal.id)
+    try {
+      await write()
+    } finally {
+      goalsBeingWritten.delete(goal.id)
+    }
+  }
+
+  async function requireGoal(goal: SavingsGoalIdentity) {
+    if ((await goals.get(goal.id))?.generation !== goal.generation) throw new Error('The savings goal changed')
+  }
+
   return {
     wallets,
     categories,
@@ -152,6 +169,33 @@ export function createMemoryStore(opts: { pending?: boolean } = {}): DataStore {
       transactions.applyAppend(revision, [adjustment], () => {}, 'reconcile-stale')
     },
     budgets: createCollection(),
+    goals: {
+      subscribe: goals.subscribe,
+      get: goals.get,
+      create(goal, newWallet) {
+        return writeGoal(goal, async () => {
+          if (await goals.get(goal.id)) throw new Error('This wallet already has a goal')
+          const existingWallet = await wallets.get(goal.walletId)
+          const wallet = newWallet ?? existingWallet
+          if (goal.id !== goal.walletId || wallet?.id !== goal.walletId || wallet.type !== 'savings'
+            || wallet.archived || (newWallet && existingWallet)) throw new Error('Invalid savings wallet')
+          if (newWallet) await wallets.create(newWallet)
+          await goals.create(goal)
+        })
+      },
+      update(goal, patch) {
+        return writeGoal(goal, async () => {
+          await requireGoal(goal)
+          await goals.update(goal.id, patch)
+        })
+      },
+      remove(goal) {
+        return writeGoal(goal, async () => {
+          await requireGoal(goal)
+          await goals.remove(goal.id)
+        })
+      },
+    },
     recurring: createCollection(),
     recurringDue: createCollection(),
     profile,

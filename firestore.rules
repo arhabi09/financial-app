@@ -25,7 +25,7 @@ service cloud.firestore {
 
     function validWallet(d) {
       return isNonNegativeInt(d.initialBalance)
-        && d.type in ['cash', 'bank', 'ewallet', 'other']
+        && d.type in ['cash', 'bank', 'ewallet', 'savings', 'other']
         && d.name is string;
     }
 
@@ -107,6 +107,31 @@ service cloud.firestore {
               || (d.period == 'weekly' && d.startDay >= 0 && d.startDay <= 6)));
     }
 
+    function validSavingsGoal(uid, id, d) {
+      let wallet = /databases/$(database)/documents/users/$(uid)/wallets/$(id);
+      return d.keys().hasOnly(['walletId', 'generation', 'name', 'icon', 'amount', 'startDate', 'deadline', 'completedAt'])
+        && d.walletId == id && d.generation is string && d.generation.size() == 36
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.icon is string && d.icon.size() <= 40
+        && isNonNegativeInt(d.amount) && d.amount > 0 && d.amount <= 9007199254740991
+        && validCalendarDate(d.startDate)
+        && (!('deadline' in d) || (validCalendarDate(d.deadline) && d.deadline >= d.startDate))
+        && (!('completedAt' in d) || (d.completedAt is string
+          && d.completedAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$')))
+        && existsAfter(wallet) && getAfter(wallet).data.type == 'savings'
+        && ('completedAt' in d || getAfter(wallet).data.archived == false);
+    }
+
+    function linkedGoal(uid, id) {
+      return /databases/$(database)/documents/users/$(uid)/goals/$(id);
+    }
+
+    function keepsSavingsWallet(uid, id, wallet) {
+      let goal = linkedGoal(uid, id);
+      return !existsAfter(goal) || (wallet.type == 'savings'
+        && (wallet.archived == false || 'completedAt' in getAfter(goal).data));
+    }
+
     function validRecurring(d) {
       return isNonNegativeInt(d.amount) && d.amount > 0 && d.amount <= 9007199254740991
         && d.walletId is string && d.note is string && d.note.size() <= 500
@@ -137,11 +162,13 @@ service cloud.firestore {
       allow create, update: if isOwner(uid) && validProfile(request.resource.data);
 
       match /wallets/{id} {
-        allow read, delete: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow delete: if isOwner(uid) && !existsAfter(linkedGoal(uid, id));
         allow create: if isOwner(uid) && validWallet(request.resource.data);
         // Prevent a stale offline edit from reducing funds already used on another device.
         allow update: if isOwner(uid) && validWallet(request.resource.data)
-          && request.resource.data.initialBalance >= resource.data.initialBalance;
+          && request.resource.data.initialBalance >= resource.data.initialBalance
+          && (resource.data.type != 'savings' || keepsSavingsWallet(uid, id, request.resource.data));
       }
       match /categories/{id} {
         allow read, delete: if isOwner(uid);
@@ -178,6 +205,15 @@ service cloud.firestore {
       match /budgets/{id} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validBudget(request.resource.data);
+      }
+      match /goals/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && validSavingsGoal(uid, id, request.resource.data)
+          && !('completedAt' in request.resource.data);
+        allow update: if isOwner(uid) && validSavingsGoal(uid, id, request.resource.data)
+          && !('completedAt' in resource.data)
+          && request.resource.data.startDate == resource.data.startDate
+          && request.resource.data.generation == resource.data.generation;
       }
       match /recurring/{id} {
         allow read, delete: if isOwner(uid);

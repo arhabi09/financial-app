@@ -150,3 +150,32 @@ test('reconciliation saves against the viewed opening balance and only one confi
   expect(synced.items[0]).toMatchObject({ amount: 10000, balanceAdjustment: true })
   expect((await store.wallets.get(wallet.id))?.initialBalance).toBe(5000)
 })
+
+test('concurrent goal creation reserves the savings wallet once and never replaces its goal', async () => {
+  const store = await freshStore()
+  const savings: Wallet = { ...wallet, id: 'w-savings', type: 'savings' }
+  const goal = {
+    id: savings.id, walletId: savings.id, generation: crypto.randomUUID(), name: 'Dana darurat', icon: 'wallet',
+    amount: 1_000_000, startDate: '2026-11-13',
+  }
+  const results = await Promise.allSettled([
+    store.goals.create(goal, savings),
+    store.goals.create({ ...goal, amount: 2_000_000 }, savings),
+  ])
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+  expect(await store.wallets.get(savings.id)).toEqual(savings)
+  const saved = await store.goals.get(goal.id)
+  expect(saved?.amount).toBe(results[0].status === 'fulfilled' ? 1_000_000 : 2_000_000)
+
+  expect(saved).toBeDefined()
+  await store.goals.remove(saved!)
+  const next = { ...goal, generation: crypto.randomUUID() }
+  await store.goals.create(next)
+  await expect(store.goals.update(saved!, { name: 'Stale rename' })).rejects.toThrow('changed')
+  await expect(store.goals.remove(saved!)).rejects.toThrow('changed')
+  expect(await store.goals.get(goal.id)).toEqual(next)
+
+  const other: Wallet = { ...savings, id: 'other' }
+  await expect(store.goals.create({ ...goal, id: other.id, walletId: other.id, amount: 0 }, other)).rejects.toThrow()
+  expect(await store.wallets.get(other.id)).toBeUndefined()
+})
