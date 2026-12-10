@@ -228,7 +228,7 @@ function TransactionEditor({ data, item, recovery, due }: {
     {sourceWallets.length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm">
       {t('transactions.noWallet')} <Link to="/more/wallets" className="font-semibold underline">{t('manage.title.wallets')}</Link>
     </p>}
-    {!item && !recovery && !due && <ReceiptCapture categories={data.categories} wallets={data.wallets} transactions={data.items}
+    {!item && !recovery && !due && <ReceiptCapture key={uid} uid={uid} categories={data.categories} wallets={data.wallets} transactions={data.items}
       onApply={(draft, receiptType) => {
       setType(receiptType)
       if (draft.walletId) setWalletId(draft.walletId)

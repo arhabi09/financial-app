@@ -1,6 +1,6 @@
 # Handoff Kantong
 
-Diperbarui 9 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan rilis. [README](../README.md) berisi cara menjalankan proyek secara lokal. [PRD](superpowers/specs/2026-11-13-famfina-clone-design.md) mencatat rancangan awal dan riwayat pengembangan.
+Diperbarui 10 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan rilis. [README](../README.md) berisi cara menjalankan proyek secara lokal. [PRD](superpowers/specs/2026-11-13-famfina-clone-design.md) mencatat rancangan awal dan riwayat pengembangan.
 
 ## Titik lanjut
 
@@ -10,6 +10,7 @@ Diperbarui 9 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan 
 | Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) menyajikan bundle `index-Dta7PZ0s.js` dari `a9bfb9e`, dideploy 9 Desember 2026. Aturan Firestore untuk koleksi `recurring` dan `recurringDue` dideploy di hari yang sama. |
 | APK pengguna | Versi **1.10**, `versionCode 11`, paket `com.naufal.financialapp`, dibangun dari `a9bfb9e`. Sertifikat rilis sama dengan 1.6–1.9 (SHA-256 `330eb60b…c4d401f1`). File berada di `android/app/build/outputs/apk/release/financial-app.apk` pada checkout utama. APK 1.6–1.9 disimpan di sebelahnya sebagai `financial-app-1.6.apk` sampai `financial-app-1.9.apk`. |
 | Kandidat rilis | Catatan barang dari struk sudah dicek di HP fisik dengan APK uji 1.10-uji. Notifikasi pengingat transaksi berulang belum dicek di HP fisik. Target tabungan (fitur 3 di spec) ditunda. Rilis berikutnya memakai `versionCode 12`. |
+| Scan ulang dengan Gemini | Tersedia di APK uji Android varian `aiTest`. Uji penyamaran dan panggilan Gemini sudah dicoba di HP fisik sebelum penyederhanaan pratinjau. Rilis keluarga masih memerlukan App Check produksi. |
 | Checkout | Untuk rilis, mulai dari worktree bersih yang berbasis `origin/main`. |
 
 PR #12 diuji dengan foto asli struk Toko Kopi Tuku. Hasilnya **Rp50.000**, **6 Maret 2024**, **Toko Kopi Tuku**, dan kategori **Makanan & Minuman**. OCR browser juga diuji dengan gambar sintetis bukti bayar QRIS, transfer bank, QRIS pending, minimarket, SPBU, dan token listrik. Tiga kasus pembayaran dan transfer diuji lagi lewat galeri emulator Android. Build web, build debug Android, unit test Android, dan 125 tes aplikasi lulus. Verifikasi berikutnya setelah rilis adalah mencoba galeri dan kamera dengan APK bertanda tangan di HP fisik.
@@ -94,3 +95,50 @@ Bandingkan `Signer #1 certificate SHA-256 digest` dengan output `apksigner` untu
 ```
 
 Periksa layar masuk atau sesi yang sudah ada, lalu uji **Tambah transaksi → Foto struk** dan **Pilih dari galeri**. Pastikan nominal dan kategori bisa diedit sebelum simpan, dan aplikasi meminta jenis transaksi saat membaca bukti transfer bank. Catat commit, versi, kode versi, hasil tes perangkat, dan lokasi APK setelah rilis.
+
+
+## Scan ulang struk dengan Gemini
+
+Android memakai ML Kit untuk membaca struk secara lokal. Saat struk belanja dikenali tetapi nominal hilang atau meragukan, nama toko kosong, atau baris barang terdeteksi tanpa nama barang, aplikasi membuka pratinjau tersamarkan. Bukti transfer, bukti bayar QRIS, dan dokumen yang jenisnya meragukan diproses lokal. Web tetap memakai OCR lokal.
+
+- **Lainnya → Kata yang ingin disamarkan** menerima satu kata atau frasa per baris. Daftar disimpan per akun di penyimpanan privat Android yang dikecualikan dari backup. Deteksi otomatis menutup pola yang dikenali seperti nomor HP, rekening, kode referensi, serta QR/barcode. Aplikasi menanam penutup langsung ke piksel dan membuat salinan JPEG tanpa metadata gambar asli.
+- Perbesar foto bila perlu sebelum memilih **Kirim ke AI**. Jika masih ada informasi pribadi yang terlihat, pilih **Lanjut secara lokal**. Untuk menambahkan kata pribadi baru, simpan kata itu di pengaturan dan scan ulang. Google dapat memakai gambar level gratis untuk pengembangan produk, termasuk melalui peninjauan manusia. [Ketentuan Gemini](https://ai.google.dev/gemini-api/terms)
+- Firebase AI Logic mengirim JPEG yang ditampilkan di pratinjau ke `gemini-3.5-flash-lite` lewat Gemini Developer API. Aplikasi hanya meminta kolom yang belum terbaca. Saran nominal muncul sebagai pilihan, dan nama toko atau barang yang sudah terbaca tetap dipakai. Pengguna tetap mengonfirmasi transaksi sebelum simpan. Tidak diperlukan koleksi, indeks, atau perubahan rules Firestore.
+- `ReceiptCapture.tsx` memilih kapan AI bisa ditawarkan. `ReceiptScannerPlugin.java` dan `ReceiptReviewSession.java` menghasilkan gambar lokal. `ReceiptPreviewConsent.java` mengikat permintaan ke versi gambar yang disetujui. Integrasi SDK ada di `android/app/src/aiTest/`.
+
+### Build APK uji dengan Gemini
+
+Ikuti bagian **Siapkan worktree rilis** untuk versi Node, JDK, Android SDK, `.env.local`, `google-services.json`, dan keystore. Di Firebase Console, buka **AI Services → AI Logic** pada project `financial-app-61bf2` dan gunakan **Gemini Developer API**. Varian `aiTest` bisa berjalan di Spark dan menghasilkan APK yang hanya dibagikan ke penguji. Build `debug` dan `release` tetap memakai OCR lokal.
+
+```bash
+npm ci
+npm test
+npm run build -- --mode production
+npx --no-install cap sync android
+(cd android && ./gradlew :app:testAiTestUnitTest :app:assembleAiTest)
+```
+
+Tandatangani APK uji dengan keystore rilis jika penguji memasangnya sebagai update di atas APK Kantong yang sudah ada. Simpan hasil uji di luar folder output Gradle agar file tetap ada saat build berikutnya.
+
+```bash
+sdk_dir="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+apk_tools="$sdk_dir/build-tools/35.0.0"
+signing_dir="${FINANCIAL_APP_SIGNING_DIR:-$HOME/.config/financial-app/android}"
+unsigned_apk="android/app/build/outputs/apk/aiTest/app-aiTest-unsigned.apk"
+stage_dir=$(mktemp -d)
+apk="$stage_dir/kantong-gemini-uji.apk"
+
+"$apk_tools/zipalign" -P 16 4 "$unsigned_apk" "$stage_dir/aligned.apk"
+"$apk_tools/apksigner" sign --ks "$signing_dir/release.p12" --ks-key-alias financial-app \
+  --ks-pass "file:$signing_dir/release.password" --out "$apk" "$stage_dir/aligned.apk"
+"$apk_tools/apksigner" verify --print-certs "$apk"
+"$sdk_dir/platform-tools/adb" install -r "$apk"
+```
+
+Buka Kantong setelah instalasi. Untuk instalasi uji baru, ambil token dari log berikut, lalu daftarkan di **App Check → Apps → aplikasi Android `com.naufal.financialapp` → Manage debug tokens**. Simpan token secara privat. Jika log kosong, tutup dan buka ulang aplikasi, lalu periksa log lagi. [Panduan App Check debug](https://firebase.google.com/docs/app-check/android/debug-provider)
+
+```bash
+"$sdk_dir/platform-tools/adb" logcat -d -s com.google.firebase.appcheck.debug.internal.DebugAppCheckProvider
+```
+
+Uji dengan struk fiktif yang punya angka tercetak dengan label yang tidak dikenali parser, misalnya **Nilai Pelunasan Rp50.000**. Periksa penyamaran, tekan **Kirim ke AI**, lalu cek saran Rp50.000. Scan bukti bayar fiktif untuk memastikan tombol kirim tidak tersedia. Sebelum Gemini dibagikan ke keluarga, pasang provider App Check produksi di varian rilis dan uji di HP dengan metode pemasangan yang dipakai keluarga. [App Check untuk AI Logic](https://firebase.google.com/docs/ai-logic/app-check)

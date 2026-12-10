@@ -6,8 +6,10 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        ReceiptAi.initialize(this);
         registerPlugin(AndroidGoogleAuthPlugin.class);
         registerPlugin(ReceiptScannerPlugin.class);
+        registerPlugin(ReceiptPrivacySettingsPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

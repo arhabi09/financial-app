@@ -1,6 +1,6 @@
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Capacitor } from '@capacitor/core'
 import { Camera, ImagePlus, ScanLine } from 'lucide-react'
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { RupiahInput } from '@/components/ui/rupiah-input'
@@ -10,12 +10,17 @@ import { formatDate } from '@/lib/date'
 import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { readReceiptDraft, type ReceiptDraft } from './receiptDraft'
 import { suggestFromHistory, walletForPayment } from './receiptHistory'
+import { readReceiptAiSuggestion, type ReceiptAiField } from './receiptAi'
+import { receiptAiFields, readReceiptPrivateWords } from './receiptPrivacy'
+import { ReceiptPrivacyPreview } from './ReceiptPrivacyPreview'
+import { receiptScanner, type RedactedReceiptPreview, type ReceiptScanResult, type ReceiptSource } from './receiptScanner'
 
-type Source = 'camera' | 'gallery'
-type ScanResult = { text: string } | { cancelled: true }
-const scanner = registerPlugin<{ scan(options: { source: Source }): Promise<ScanResult> }>('ReceiptScanner')
+function discardReview(reviewId: string) {
+  void receiptScanner.discard({ reviewId }).catch(() => {})
+}
 
-export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
+export function ReceiptCapture({ uid, categories, wallets, transactions, onApply }: {
+  uid: string
   categories: Category[]
   wallets: Wallet[]
   transactions: Transaction[]
@@ -35,14 +40,46 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
   const [copied, setCopied] = useState(false)
   const native = Capacitor.getPlatform() === 'android'
 
-  async function scan(read: () => Promise<string | null>) {
+  const active = useRef(true)
+  const reviewId = useRef<string | undefined>(undefined)
+  const [preview, setPreview] = useState<RedactedReceiptPreview & {
+    id: string; fields: ReceiptAiField[]
+  }>()
+  const [privacyProblem, setPrivacyProblem] = useState(false)
+  const [aiStatus, setAiStatus] = useState<'aiUpdated' | 'aiEmpty'>()
+
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+      if (reviewId.current) discardReview(reviewId.current)
+      reviewId.current = undefined
+    }
+  }, [])
+
+  function closePreview() {
+    if (reviewId.current) discardReview(reviewId.current)
+    reviewId.current = undefined
+    setPreview(undefined)
+  }
+
+  async function scan(read: () => Promise<ReceiptScanResult>) {
     if (busy.current) return
     busy.current = true
     setScanning(true)
     setProblem('')
+    setPrivacyProblem(false)
+    setAiStatus(undefined)
+    closePreview()
     try {
-      const text = await read()
-      if (text === null) return
+      const scanResult = await read()
+      if ('cancelled' in scanResult) return
+      const { text, reviewId: id } = scanResult
+      if (!active.current) {
+        if (id) discardReview(id)
+        return
+      }
+      reviewId.current = id
       setScannedText(text.trim())
       setCopied(false)
       setApplied(false)
@@ -57,7 +94,30 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
         setDraft(null)
         setProblem('receipt.unreadable')
       }
+
+      const fields = native && uid ? receiptAiFields(text, result) : []
+      if (!fields.length) {
+        closePreview()
+        return
+      }
+      if (!id) {
+        setPrivacyProblem(true)
+        return
+      }
+      try {
+        const privateWords = await readReceiptPrivateWords(uid)
+        if (reviewId.current !== id) return
+        const redacted = await receiptScanner.redact({ reviewId: id, privateWords })
+        if (reviewId.current === id) setPreview({ ...redacted, id, fields })
+      } catch {
+        if (reviewId.current === id) {
+          closePreview()
+          setPrivacyProblem(true)
+        }
+      }
     } catch (error) {
+      if (!active.current) return
+      closePreview()
       setDraft(null)
       setApplied(false)
       const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
@@ -66,17 +126,31 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
       else if (code === 'unsupported-format') setProblem('receipt.fileFormat')
       else setProblem('receipt.unreadable')
     } finally {
-      setScanning(false)
+      if (active.current) setScanning(false)
       busy.current = false
     }
   }
 
-  function pick(source: Source) {
+  async function sendToAi(previewId: string) {
+    if (!preview || reviewId.current !== preview.id) return
+    const { id, fields } = preview
+    const { json } = await receiptScanner.analyze({ reviewId: id, previewId, fields })
+    if (reviewId.current !== id) return
+
+    const current = draft ?? {}
+    const suggestion = readReceiptAiSuggestion(json, fields, current)
+    if (Object.keys(suggestion).length) {
+      setDraft({ ...current, ...suggestion })
+      setProblem('')
+      setAiStatus('aiUpdated')
+    } else {
+      setAiStatus('aiEmpty')
+    }
+  }
+
+  function pick(source: ReceiptSource) {
     if (native) {
-      void scan(async () => {
-        const result = await scanner.scan({ source })
-        return 'cancelled' in result ? null : result.text
-      })
+      void scan(() => receiptScanner.scan({ source, preparePrivacy: Boolean(uid) }))
       return
     }
     const input = source === 'camera' ? camera.current : gallery.current
@@ -87,7 +161,7 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (!file) return
-    void scan(async () => (await import('./receiptOcr')).recognizeReceipt(file))
+    void scan(async () => ({ text: await (await import('./receiptOcr')).recognizeReceipt(file) }))
   }
 
   // What the user picked for this merchant before outranks a guess from the receipt text.
@@ -120,6 +194,10 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
     </>}
     {scanning && <p role="status" className="text-sm text-muted-foreground">{t('receipt.reading')}</p>}
     {problem && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{t(problem)}</p>}
+    {privacyProblem && <p role="status" className="text-sm text-muted-foreground">{t('receipt.privacy.unavailable')}</p>}
+    {preview && <ReceiptPrivacyPreview key={preview.id} image={preview.image} previewId={preview.previewId}
+      onClose={closePreview} onSend={sendToAi} />}
+    {aiStatus && <p role="status" className="text-sm text-muted-foreground">{t('receipt.privacy.' + aiStatus)}</p>}
     {applied && !scanning && <p role="status" className="text-sm text-income-ink">{t('receipt.applied')}</p>}
     {draft && !scanning && <div className="space-y-3 rounded-xl bg-muted p-3">
       <dl className="space-y-1.5 text-sm">
@@ -177,6 +255,8 @@ export function ReceiptCapture({ categories, wallets, transactions, onApply }: {
           ...draft, categoryId: category?.id, walletId: wallet?.id,
           amount: draft.amount ?? (amount > 0 ? amount : undefined),
         }, type)
+        closePreview()
+        setAiStatus(undefined)
         setDraft(null)
         setApplied(true)
       }}>{t('receipt.apply')}</Button>

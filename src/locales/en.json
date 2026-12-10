@@ -191,7 +191,29 @@
     "textCopied": "Text copied",
     "notDetected": "Enter manually",
     "apply": "Fill from receipt",
-    "applied": "Draft filled from the photo. Check the details before saving."
+    "applied": "Draft filled from the photo. Check the details before saving.",
+    "privacy": {
+      "title": "Receipt privacy preview",
+      "imageAlt": "Redacted receipt",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "close": "Close",
+      "continueLocal": "Continue locally",
+      "unavailable": "The redaction preview is unavailable. You can continue with the local scan result.",
+      "privateWords": "Words to redact",
+      "privateWordsHint": "Enter one word or phrase per line. This list is stored only on this device.",
+      "saved": "Words to redact saved.",
+      "saveError": "The words to redact could not be saved. Try again.",
+      "consent": "Continue locally if any personal information is still visible. Google may use this image to improve its free Gemini service, including through human review.",
+      "send": "Send to AI",
+      "sending": "Gemini is reading the receipt…",
+      "aiQuota": "Gemini has reached its quota or is busy. You can continue with the local result.",
+      "aiAppCheck": "Gemini access could not be verified. Register the App Check token for this test build.",
+      "aiUnavailable": "Gemini is unavailable for this preview. You can continue with the local result.",
+      "aiError": "Gemini could not read the receipt. Continue with the local result or try again.",
+      "aiUpdated": "Gemini suggestions were added to the draft. Review them before applying.",
+      "aiEmpty": "Gemini did not find any additional usable details."
+    }
   },
   "transactions": {
     "historyDescription": "History of income, expenses, and transfers.",
