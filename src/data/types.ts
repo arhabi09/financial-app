@@ -7,7 +7,7 @@ export type IsoDate = string
 /** Timestamp from `new Date().toISOString()`. */
 export type IsoDateTime = string
 
-export type WalletType = 'cash' | 'bank' | 'ewallet' | 'other'
+export type WalletType = 'cash' | 'bank' | 'ewallet' | 'savings' | 'other'
 
 export interface Wallet {
   id: string
@@ -77,6 +77,19 @@ export interface Budget {
   endDate?: IsoDate
   archived: boolean
   createdAt: IsoDateTime
+}
+
+export interface SavingsGoal {
+  /** The linked wallet ID doubles as the document ID. */
+  id: string
+  walletId: string
+  generation: string
+  name: string
+  icon: string
+  amount: Rupiah
+  startDate: IsoDate
+  deadline?: IsoDate
+  completedAt?: IsoDateTime
 }
 
 export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly'

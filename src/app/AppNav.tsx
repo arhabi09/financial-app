@@ -13,7 +13,7 @@ const leftTabs: Tab[] = [
   { to: '/transactions', labelKey: 'nav.transactions', icon: List, end: true },
 ]
 const rightTabs: Tab[] = [
-  { to: '/budgets', labelKey: 'nav.budgets', icon: ChartPie },
+  { to: '/budgets', labelKey: 'nav.budgets', icon: ChartPie, paths: ['/goals/'] },
   { to: '/more', labelKey: 'nav.more', icon: Ellipsis, paths: ['/family'] },
 ]
 
@@ -45,7 +45,7 @@ export function AppNav({ hideOnMobile }: { hideOnMobile: boolean }) {
   const { t } = useTranslation()
   const recurring = useRecurringData().data
   const due = recurring ? pendingDues(recurring).length : 0
-  return <nav className={cn(
+  return <nav aria-label={t('nav.label')} className={cn(
     'fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md border-t bg-sidebar pb-[env(safe-area-inset-bottom)]',
     'md:inset-y-0 md:right-auto md:left-0 md:mx-0 md:w-60 md:max-w-none md:border-t-0 md:border-r md:p-4 md:pt-[calc(1rem+env(safe-area-inset-top))]',
     hideOnMobile && 'hidden md:block',

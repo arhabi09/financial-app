@@ -3,6 +3,7 @@ import { Popover } from 'radix-ui'
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { savingsGoalPath, type SavingsDeposit } from '@/features/goals/savingsDeposit'
 import { useAuth } from '@/auth/AuthProvider'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -94,10 +95,11 @@ function DeleteTransactionButton({ transfer, saving, onDelete }: {
   </AlertDialog>
 }
 
-function TransactionEditor({ data, item, recovery, due }: {
+function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
   data: TransactionData
   item?: Transaction
   recovery?: RejectedLedgerChange
+  savingsDeposit?: SavingsDeposit
   /** A recurring occurrence being confirmed, with the rule it comes from. */
   due?: { entry: RecurringDue; rule: RecurringRule }
 }) {
@@ -108,10 +110,13 @@ function TransactionEditor({ data, item, recovery, due }: {
   const navigate = useNavigate()
   const proposed = recovery?.change.put.find(entry => !entry.linkedTransferId)
   const initial = proposed ?? item ?? (due && transactionFor(due.rule, due.entry, ''))
-  const [type, setType] = useState<TransactionType>(initial?.type ?? 'expense')
+  const [type, setType] = useState<TransactionType>(initial?.type ?? (savingsDeposit ? 'transfer' : 'expense'))
   const [amount, setAmount] = useState(initial ? formatRupiahInput(initial.amount) : '')
-  const [walletId, setWalletId] = useState(initial?.walletId ?? readRecent(uid, type).walletId ?? '')
-  const [toWalletId, setToWalletId] = useState(initial?.toWalletId ?? '')
+  const [walletId, setWalletId] = useState(() => {
+    const recent = initial?.walletId ?? readRecent(uid, type).walletId ?? ''
+    return recent === savingsDeposit?.walletId ? '' : recent
+  })
+  const [toWalletId, setToWalletId] = useState(initial?.toWalletId ?? savingsDeposit?.walletId ?? '')
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? readRecent(uid, type).categoryId ?? '')
   const [date, setDate] = useState(initial?.date ?? localToday())
   const [note, setNote] = useState(initial?.note ?? '')
@@ -133,8 +138,9 @@ function TransactionEditor({ data, item, recovery, due }: {
   const openingVersion = useRef(item?.updatedAt)
   const openingFeeVersion = useRef(linkedFee?.updatedAt)
 
-  const sourceWallets = data.wallets.filter(wallet => !wallet.archived || wallet.id === item?.walletId)
-  const targetWallets = data.wallets.filter(wallet => (!wallet.archived || wallet.id === item?.toWalletId) && wallet.id !== walletId)
+  const sourceWallets = data.wallets.filter(wallet => (!wallet.archived || wallet.id === item?.walletId)
+    && !(type === 'transfer' && savingsDeposit && wallet.id === toWalletId))
+  const targetWallets = data.wallets.filter(wallet => (!wallet.archived || wallet.id === item?.toWalletId) && wallet.id !== (savingsDeposit && walletId === toWalletId ? '' : walletId))
   const eligibleCategories = data.categories.filter(category =>
     category.type === type && (!category.archived || category.id === item?.categoryId))
   const selectedWallet = sourceWallets.some(wallet => wallet.id === walletId) ? walletId : ''
@@ -174,7 +180,8 @@ function TransactionEditor({ data, item, recovery, due }: {
       if (saved) writeRecent(uid, saved)
       if (recovery) store.transactions.dismissRejected(recovery.id)
       await after?.()
-      navigate('/transactions', { replace: true, state: saved ? { month: saved.date.slice(0, 7), savedId: saved.id } : undefined })
+      if (savingsDeposit) navigate(savingsGoalPath(savingsDeposit), { replace: true })
+      else navigate('/transactions', { replace: true, state: saved ? { month: saved.date.slice(0, 7), savedId: saved.id } : undefined })
     } catch {
       setError(t('manage.writeFailed'))
       busy.current = false
@@ -368,8 +375,9 @@ function TransactionEditor({ data, item, recovery, due }: {
 export function AddTransactionPage() {
   const { t } = useTranslation()
   const { id } = useParams()
-  const state = useLocation().state as { recovery?: RejectedLedgerChange; due?: RecurringDue } | null
+  const state = useLocation().state as { recovery?: RejectedLedgerChange; due?: RecurringDue; savingsDeposit?: SavingsDeposit; goalName?: string } | null
   const recovery = state?.recovery
+  const savingsDeposit = !id && !recovery && !state?.due ? state?.savingsDeposit : undefined
   const { data, failed, retry } = useTransactionData()
   const recurring = useRecurringData().data
   const dueRule = state?.due && recurring?.rules.find(rule => rule.id === state.due!.ruleId)
@@ -380,8 +388,8 @@ export function AddTransactionPage() {
   const item = data?.items.find(entry => entry.id === id && !entry.linkedTransferId)
 
   return <section className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-lg flex-col gap-4 px-5 pt-3 pb-5 md:min-h-0 md:px-0">
-    <Link to="/transactions" className="inline-flex min-h-11 items-center gap-2.5 self-start text-xs font-medium text-muted-foreground hover:text-foreground">
-      <ArrowLeft size={18} className="text-foreground" aria-hidden="true" />{t('page.transactions')}
+    <Link to={savingsDeposit ? savingsGoalPath(savingsDeposit) : '/transactions'} className="inline-flex min-h-11 items-center gap-2.5 self-start text-xs font-medium text-muted-foreground hover:text-foreground">
+      <ArrowLeft size={18} className="text-foreground" aria-hidden="true" />{savingsDeposit ? state?.goalName ?? t('goals.title') : t('page.transactions')}
     </Link>
     <header className="space-y-1.5">
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t(item?.balanceAdjustment ? 'transactions.types.adjustment' : id ? 'transactions.edit' : 'page.addTransaction')}</h1>
@@ -389,6 +397,6 @@ export function AddTransactionPage() {
     </header>
     {!data || failed || waitingForDue ? <TransactionLoadState failed={failed} retry={retry} /> :
       id && !item ? <p role="status" className="rounded-xl border p-4">{t('transactions.missing')}</p> :
-        <TransactionEditor key={recovery?.id ?? id ?? due?.entry.id ?? 'new'} data={data} item={item} recovery={recovery} due={due} />}
+        <TransactionEditor key={recovery?.id ?? id ?? due?.entry.id ?? savingsDeposit?.goalId ?? 'new'} data={data} item={item} recovery={recovery} due={due} savingsDeposit={savingsDeposit} />}
   </section>
 }

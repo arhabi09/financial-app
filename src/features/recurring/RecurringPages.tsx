@@ -1,7 +1,7 @@
 import { ArrowLeft, CalendarClock, ChevronRight, CircleAlert, Pause, Play, Plus, Repeat } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -17,6 +17,7 @@ import { formatDate, localToday } from '@/lib/date'
 import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { useLocalToday } from '@/lib/useLocalToday'
 import { cn } from '@/lib/utils'
+import { savingsGoalPath, type SavingsDeposit } from '@/features/goals/savingsDeposit'
 import { transactionTypes } from '@/features/transactions/transactionFields'
 import { TransactionLoadState } from '@/features/transactions/TransactionLoadState'
 import { useTransactionData, type TransactionData } from '@/features/transactions/useTransactionData'
@@ -34,11 +35,11 @@ function language(code: string) {
   return code === 'en' ? 'en' : 'id'
 }
 
-function PageShell({ back, title, description, children }: { back: string; title: string; description?: string; children: ReactNode }) {
+function PageShell({ back, backLabel, title, description, children }: { back: string; backLabel?: string; title: string; description?: string; children: ReactNode }) {
   const { t } = useTranslation()
   return <section className="mx-auto flex max-w-lg flex-col gap-4 px-5 pt-3 pb-5 md:px-0">
     <Link to={back} className="inline-flex min-h-11 items-center gap-2.5 self-start text-xs font-medium text-muted-foreground hover:text-foreground">
-      <ArrowLeft size={18} className="text-foreground" aria-hidden="true" />{t(back === '/more' ? 'page.more' : 'recurring.title')}
+      <ArrowLeft size={18} className="text-foreground" aria-hidden="true" />{backLabel ?? t(back === '/more' ? 'page.more' : 'recurring.title')}
     </Link>
     <header className="space-y-1.5">
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{title}</h1>
@@ -152,18 +153,19 @@ export function ScheduleFields({ frequency, interval, mode, reminder, onChange, 
   </div>
 }
 
-function RuleEditor({ data, rule, source }: { data: TransactionData; rule?: RecurringRule; source?: Transaction }) {
+function RuleEditor({ data, rule, source, savingsDeposit }: { data: TransactionData; rule?: RecurringRule; source?: Transaction; savingsDeposit?: SavingsDeposit }) {
   const { t } = useTranslation()
   const store = useStore()
   const navigate = useNavigate()
   const template = rule ?? source
-  const [type, setType] = useState<TransactionType>(template?.type ?? 'expense')
-  const [amount, setAmount] = useState(template ? formatRupiahInput(template.amount) : '')
-  const [walletId, setWalletId] = useState(template?.walletId ?? '')
-  const [toWalletId, setToWalletId] = useState(template?.toWalletId ?? '')
+  const [type, setType] = useState<TransactionType>(template?.type ?? (savingsDeposit ? 'transfer' : 'expense'))
+  const initialAmount = template?.amount ?? savingsDeposit?.amount
+  const [amount, setAmount] = useState(initialAmount === undefined ? '' : formatRupiahInput(initialAmount))
+  const [walletId, setWalletId] = useState(template?.walletId ?? savingsDeposit?.sourceId ?? '')
+  const [toWalletId, setToWalletId] = useState(template?.toWalletId ?? savingsDeposit?.walletId ?? '')
   const [categoryId, setCategoryId] = useState(template?.categoryId ?? '')
   const [note, setNote] = useState(template?.note ?? '')
-  const [startDate, setStartDate] = useState(() => rule?.startDate ?? source?.date ?? localToday())
+  const [startDate, setStartDate] = useState(() => rule?.startDate ?? source?.date ?? savingsDeposit?.startDate ?? localToday())
   const [schedule, setSchedule] = useState({
     frequency: rule?.frequency ?? 'monthly' as RecurringFrequency,
     interval: rule?.interval ?? 1,
@@ -184,7 +186,7 @@ function RuleEditor({ data, rule, source }: { data: TransactionData; rule?: Recu
     const count = Number(maxCount)
     if (!Number.isSafeInteger(value) || value <= 0) return setError(t('transactions.invalidAmount'))
     if (!wallets.some(wallet => wallet.id === walletId)) return setError(t('transactions.chooseWallet'))
-    if (type === 'transfer' && (!toWalletId || toWalletId === walletId)) return setError(t('transactions.chooseTarget'))
+    if (type === 'transfer' && (!wallets.some(wallet => wallet.id === toWalletId) || toWalletId === walletId)) return setError(t('transactions.chooseTarget'))
     if (type !== 'transfer' && !categories.some(category => category.id === categoryId)) return setError(t('transactions.chooseCategory'))
     if (!startDate) return setError(t('recurring.chooseStart'))
     if (end === 'date' && (!endDate || endDate < startDate)) return setError(t('recurring.invalidEnd'))
@@ -213,7 +215,7 @@ function RuleEditor({ data, rule, source }: { data: TransactionData; rule?: Recu
         await store.transactions.commit(data.revision, { put: [{ ...source, recurringId: created.id, updatedAt: now }], remove: [] })
       }
     }
-    navigate('/more/recurring', { replace: true })
+    navigate(savingsDeposit ? savingsGoalPath(savingsDeposit) : '/more/recurring', { replace: true })
   }
 
   async function remove() {
@@ -250,7 +252,8 @@ function RuleEditor({ data, rule, source }: { data: TransactionData; rule?: Recu
       <Label htmlFor="rec-wallet" className="font-semibold">{t(type === 'income' ? 'transactions.target' : 'transactions.source')}</Label>
       <select id="rec-wallet" className={selectClass} value={walletId} onChange={event => setWalletId(event.target.value)}>
         <option value="">{t('transactions.chooseWallet')}</option>
-        {wallets.map(wallet => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
+        {wallets.filter(wallet => !(type === 'transfer' && savingsDeposit && wallet.id === toWalletId))
+          .map(wallet => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
       </select>
     </div>
     {type === 'transfer' && <div className="space-y-1.5">
@@ -310,15 +313,18 @@ export function RecurringFormPage() {
   const { t } = useTranslation()
   const { id } = useParams()
   const [search] = useSearchParams()
+  const state = useLocation().state as { savingsDeposit?: SavingsDeposit; goalName?: string } | null
+  const savingsDeposit = !id && !search.has('from') ? state?.savingsDeposit : undefined
   const { data, failed, retry } = useTransactionData()
   const recurring = useRecurringData()
   const rule = id ? recurring.data?.rules.find(entry => entry.id === id) : undefined
   const from = search.get('from')
   const source = from ? data?.items.find(item => item.id === from && !item.linkedTransferId && !item.balanceAdjustment) : undefined
   const loading = !data || !recurring.data
-  return <PageShell back="/more/recurring" title={t(id ? 'recurring.edit' : 'recurring.new')}>
+  return <PageShell back={savingsDeposit ? savingsGoalPath(savingsDeposit) : '/more/recurring'}
+    backLabel={savingsDeposit ? state?.goalName ?? t('goals.title') : undefined} title={t(id ? 'recurring.edit' : 'recurring.new')}>
     {loading || failed || recurring.failed ? <TransactionLoadState failed={failed || recurring.failed} retry={retry} /> :
       id && !rule ? <p role="status" className="rounded-xl border p-4">{t('recurring.missing')}</p> :
-        <RuleEditor key={id ?? from ?? 'new'} data={data} rule={rule} source={source} />}
+        <RuleEditor key={id ?? from ?? savingsDeposit?.goalId ?? 'new'} data={data} rule={rule} source={source} savingsDeposit={savingsDeposit} />}
   </PageShell>
 }

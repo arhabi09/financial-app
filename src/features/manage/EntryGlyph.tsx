@@ -4,6 +4,7 @@ import { entryIcons } from '@/lib/entryIcons'
 const palettes: Record<string, string> = {
   bank: 'bg-primary-soft text-primary-ink',
   cash: 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200',
+  savings: 'bg-lavender-soft text-lavender-ink',
   ewallet: 'bg-income-soft text-income-ink',
   income: 'bg-income-soft text-income-ink',
 }

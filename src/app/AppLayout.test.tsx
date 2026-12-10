@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/renderApp'
 
@@ -35,6 +35,7 @@ test('unknown route redirects to /', async () => {
 
 test('active tab has aria-current="page"', async () => {
   renderAt('/budgets')
-  expect(await screen.findByRole('link', { name: 'Anggaran' })).toHaveAttribute('aria-current', 'page')
+  const nav = await screen.findByRole('navigation', { name: 'Navigasi utama' })
+  expect(within(nav).getByRole('link', { name: 'Anggaran' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByRole('link', { name: 'Ringkasan' })).not.toHaveAttribute('aria-current')
 })

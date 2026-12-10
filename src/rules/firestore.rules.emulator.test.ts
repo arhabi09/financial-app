@@ -4,7 +4,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing'
-import { doc, getDoc, setDoc, writeBatch } from 'firebase/firestore'
+import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
@@ -92,7 +92,7 @@ test('wallet initialBalance must be a non-negative integer', async () => {
   await assertSucceeds(setDoc(doc(alice(), 'users/alice/wallets/w1'), { ...wallet, initialBalance: 50000 }))
 })
 
-test('wallet type must be cash|bank|ewallet|other', async () => {
+test('wallet type must be cash|bank|ewallet|savings|other', async () => {
   await assertFails(setDoc(doc(alice(), 'users/alice/wallets/w1'), { ...wallet, type: 'crypto' }))
 })
 
@@ -219,4 +219,33 @@ test('recurring occurrences carry their rule in their id', async () => {
   await assertFails(setDoc(doc(alice(), 'users/alice/recurringDue/rec-r1-2026-12-05'), { ...due, extra: 1 }))
   await assertFails(setDoc(doc(alice(), 'users/alice/recurringDue/rec-r1-2026-12-05'), { ...due, needsReview: false }))
   await assertSucceeds(writeTransaction({ ...tx, recurringId: 'r1' }))
+})
+
+test('savings goals belong to their owner and require a unique active savings wallet', async () => {
+  const db = alice()
+  const walletRef = doc(db, 'users/alice/wallets/saved')
+  const goalRef = doc(db, 'users/alice/goals/saved')
+  const goal = { walletId: 'saved', generation: randomUUID(), name: 'Dana darurat', icon: 'wallet', amount: 1_000_000, startDate: '2026-11-13' }
+
+  await assertFails(setDoc(goalRef, goal))
+  await assertSucceeds(setDoc(walletRef, wallet))
+  await assertFails(setDoc(goalRef, goal))
+  const batch = writeBatch(db)
+  batch.set(walletRef, { ...wallet, type: 'savings' })
+  batch.set(goalRef, goal)
+  await assertSucceeds(batch.commit())
+
+  await assertFails(getDoc(doc(bob(), goalRef.path)))
+  await assertFails(setDoc(doc(bob(), goalRef.path), goal))
+  await assertFails(setDoc(doc(db, 'users/alice/goals/duplicate'), goal))
+  await assertFails(updateDoc(goalRef, { deadline: '2027-02-29' }))
+  await assertFails(updateDoc(walletRef, { archived: true }))
+  await assertFails(updateDoc(walletRef, { type: 'cash' }))
+  await assertFails(deleteDoc(walletRef))
+  await assertFails(updateDoc(goalRef, { completedAt: '' }))
+  await assertSucceeds(updateDoc(goalRef, { completedAt: now }))
+  await assertFails(updateDoc(goalRef, { name: 'Changed after completion' }))
+  await assertSucceeds(updateDoc(walletRef, { archived: true }))
+  await assertSucceeds(deleteDoc(goalRef))
+  await assertSucceeds(getDoc(walletRef))
 })

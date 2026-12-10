@@ -15,13 +15,14 @@ import {
   type DocumentReference,
   type DocumentSnapshot,
   type Firestore,
+  type Transaction as TransactionWriter,
 } from 'firebase/firestore'
 import { buildDefaultCategories } from '../defaults'
-import { DEFAULT_PROFILE, LEDGER_REVISION_ID, type CollectionRepo, type DataStore, type LedgerImport, type LedgerRepo, type ProfileRepo } from '../store'
-import type { Transaction, UserProfile } from '../types'
+import { DEFAULT_PROFILE, LEDGER_REVISION_ID, type CollectionRepo, type DataStore, type LedgerImport, type LedgerRepo, type ProfileRepo, type SavingsGoalIdentity, type SavingsGoalRepo } from '../store'
+import type { SavingsGoal, Transaction, UserProfile } from '../types'
 import { createLedgerJournal } from './ledgerJournal'
 
-const COLLECTIONS = ['wallets', 'categories', 'transactions', 'budgets', 'recurring', 'recurringDue'] as const
+const COLLECTIONS = ['wallets', 'categories', 'transactions', 'budgets', 'goals', 'recurring', 'recurringDue'] as const
 
 type ErrorSink = (error: Error) => void
 
@@ -87,6 +88,46 @@ function createCollectionRepo<T extends { id: string }>(
     },
     remove(id) {
       return fireAndForget(deleteDoc(doc(col, id)), onError)
+    },
+  }
+}
+
+function createGoalsRepo(db: Firestore, base: string, onError: ErrorSink): SavingsGoalRepo {
+  const goals = createCollectionRepo<SavingsGoal>(db, `${base}/goals`, onError)
+
+  function changeGoal(goal: SavingsGoalIdentity, change: (tx: TransactionWriter, ref: DocumentReference) => void) {
+    const ref = doc(db, `${base}/goals/${goal.id}`)
+    return runTransaction(db, async tx => {
+      const current = await tx.get(ref)
+      if (current.data()?.generation !== goal.generation) throw new Error('The savings goal changed')
+      change(tx, ref)
+    })
+  }
+
+  return {
+    subscribe: goals.subscribe,
+    get: goals.get,
+    async create(goal, newWallet) {
+      const { id, ...payload } = goal
+      const goalRef = doc(db, `${base}/goals/${id}`)
+      const walletRef = doc(db, `${base}/wallets/${goal.walletId}`)
+      await runTransaction(db, async tx => {
+        if ((await tx.get(goalRef)).exists()) throw new Error('This wallet already has a goal')
+        if (newWallet) {
+          const { id: walletId, ...wallet } = newWallet
+          if (walletId !== goal.walletId || (await tx.get(walletRef)).exists()) {
+            throw new Error('Invalid new savings wallet')
+          }
+          tx.set(walletRef, wallet)
+        }
+        tx.set(goalRef, withoutUndefined(payload))
+      })
+    },
+    update(goal, patch) {
+      return changeGoal(goal, (tx, ref) => { tx.update(ref, toUpdate(patch)) })
+    },
+    remove(goal) {
+      return changeGoal(goal, (tx, ref) => { tx.delete(ref) })
     },
   }
 }
@@ -232,6 +273,7 @@ export function createFirestoreStore(db: Firestore, uid: string): DataStore {
       return appendTransactions(expectedRevision, { wallets: [], categories: [], transactions: [adjustment] },
         { id: adjustment.walletId, openingBalance })
     },
+    goals: createGoalsRepo(db, base, onError),
     budgets: createCollectionRepo(db, `${base}/budgets`, onError),
     recurring: createCollectionRepo(db, `${base}/recurring`, onError),
     recurringDue: createCollectionRepo(db, `${base}/recurringDue`, onError),

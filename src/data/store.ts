@@ -1,4 +1,4 @@
-import type { BalanceAdjustment, Budget, Category, RecurringDue, RecurringRule, Transaction, UserProfile, Wallet } from './types'
+import type { BalanceAdjustment, Budget, Category, RecurringDue, RecurringRule, SavingsGoal, Transaction, UserProfile, Wallet } from './types'
 
 export type Unsubscribe = () => void
 
@@ -54,6 +54,16 @@ export interface ProfileRepo {
   update(patch: Partial<Omit<UserProfile, 'seededAt'>>): Promise<void>
 }
 
+export type SavingsGoalIdentity = Pick<SavingsGoal, 'id' | 'generation'>
+export type SavingsGoalPatch = Partial<Pick<SavingsGoal, 'name' | 'amount' | 'icon' | 'deadline' | 'completedAt'>>
+
+export interface SavingsGoalRepo extends Pick<CollectionRepo<SavingsGoal>, 'subscribe' | 'get'> {
+  /** Create a goal, optionally creating its wallet in the same operation. Requires a connection. */
+  create(goal: SavingsGoal, newWallet?: Wallet): Promise<void>
+  update(goal: SavingsGoalIdentity, patch: SavingsGoalPatch): Promise<void>
+  remove(goal: SavingsGoalIdentity): Promise<void>
+}
+
 export interface DataStore {
   wallets: CollectionRepo<Wallet>
   categories: CollectionRepo<Category>
@@ -63,6 +73,7 @@ export interface DataStore {
   /** Save a reconciliation against the ledger and opening balance shown to the user. */
   reconcileWallet(expectedRevision: string | null, openingBalance: number, adjustment: BalanceAdjustment): Promise<void>
   budgets: CollectionRepo<Budget>
+  goals: SavingsGoalRepo
   recurring: CollectionRepo<RecurringRule>
   recurringDue: CollectionRepo<RecurringDue>
   profile: ProfileRepo

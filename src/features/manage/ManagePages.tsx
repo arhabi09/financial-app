@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { getCategoryName } from '@/data/categoryName'
 import { useStore } from '@/data/StoreProvider'
 import type { CollectionRepo } from '@/data/store'
-import type { Category, CategoryType, Transaction, Wallet, WalletType } from '@/data/types'
+import type { Category, CategoryType, SavingsGoal, Transaction, Wallet, WalletType } from '@/data/types'
 import { entryIcons as icons } from '@/lib/entryIcons'
 import { useLocalToday } from '@/lib/useLocalToday'
 import { RupiahInput } from '@/components/ui/rupiah-input'
@@ -16,7 +16,7 @@ import { formatRupiah, formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { EntryGlyph } from './EntryGlyph'
 import { walletBalances } from './walletBalance'
 
-const walletTypes = ['cash', 'bank', 'ewallet', 'other'] as const satisfies readonly WalletType[]
+const walletTypes = ['cash', 'bank', 'ewallet', 'savings', 'other'] as const satisfies readonly WalletType[]
 const categoryTypes = ['income', 'expense'] as const satisfies readonly CategoryType[]
 const selectClass = 'h-11 w-full rounded-xl border bg-background px-3 text-base'
 const actionClass = 'min-h-[3.25rem] w-full rounded-xl font-semibold'
@@ -60,11 +60,12 @@ interface EditorProps {
   displayName: string
   opening?: number
   defaultType: CategoryType
+  lockType?: boolean
   onSave(draft: Draft, opening: number, original: Draft): Promise<void>
   onClose(): void
 }
 
-function EntryEditor({ kind, item, displayName, opening, defaultType, onSave, onClose }: EditorProps) {
+function EntryEditor({ kind, item, displayName, opening, defaultType, lockType, onSave, onClose }: EditorProps) {
   const { t } = useTranslation()
   const wallets = kind === 'wallets'
   const types = wallets ? walletTypes : categoryTypes
@@ -113,9 +114,10 @@ function EntryEditor({ kind, item, displayName, opening, defaultType, onSave, on
         </div>
         <div className="space-y-2">
           <Label htmlFor="entry-type">{t('manage.type')}</Label>
-          <select id="entry-type" className={selectClass} value={draft.type} disabled={!wallets && !!item} onChange={event => set('type', event.target.value)}>
+          <select id="entry-type" className={selectClass} value={draft.type} disabled={lockType || (!wallets && !!item)} onChange={event => set('type', event.target.value)}>
             {types.map(type => <option key={type} value={type}>{t(`manage.types.${type}`)}</option>)}
           </select>
+          {lockType && <p className="text-xs text-muted-foreground">{t('goals.walletTypeLocked')}</p>}
         </div>
         {wallets && <RupiahInput label={t('manage.opening')} value={draft.opening} onChange={value => set('opening', value)} />}
         <fieldset className="space-y-2 sm:col-span-2">
@@ -152,11 +154,12 @@ interface ManageProps<T extends Entry> {
   balance?(item: T): bigint | undefined
   opening?(item: T): number
   ready?: boolean
+  linkedGoals?: SavingsGoal[] | null
   retryRelated?: () => void
   save(item: T | undefined, draft: Draft, opening: number, original: Draft): Promise<void>
 }
 
-function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready = true, retryRelated, save }: ManageProps<T>) {
+function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready = true, linkedGoals, retryRelated, save }: ManageProps<T>) {
   const { t, i18n } = useTranslation()
   const { items, failed, retry } = useCollection(repo)
   const [editing, setEditing] = useState<string | null>(null)
@@ -188,12 +191,16 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
       {entries.map(entry => {
         const entryName = name(entry)
         const amount = balance?.(entry)
+        const linkedGoal = linkedGoals?.find(goal => goal.walletId === entry.id)
+        const lockArchive = entry.type === 'savings' && !entry.archived
+          && (linkedGoals === null || Boolean(linkedGoal && !linkedGoal.completedAt))
         const archiveAction = entry.archived ? 'restore' : 'archive'
         const ArchiveIcon = entry.archived ? ArchiveRestore : Archive
         const summary = <>
           <EntryGlyph {...entry} />
           <span className="min-w-0 flex-1">
             <span className="block break-words text-sm font-semibold">{entryName}</span>
+            {lockArchive && <span className="block text-xs text-muted-foreground">{t('goals.walletArchiveLocked')}</span>}
             {(wallets || entry.archived) && <span className="block text-xs text-muted-foreground">{t(`manage.types.${entry.type}`)}</span>}
           </span>
           {amount !== undefined && <span className="max-w-[48%] break-words text-right text-sm tabular-nums">{formatRupiah(amount)}</span>}
@@ -213,7 +220,7 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
                 <Pencil aria-hidden="true" />
               </Button>
               <Button type="button" variant="ghost" aria-label={t(`manage.${archiveAction}Named`, { name: entryName })}
-                title={t(`manage.${archiveAction}`)} size="icon" disabled={failed || editing !== null}
+                title={t(lockArchive ? 'goals.walletArchiveLocked' : `manage.${archiveAction}`)} size="icon" disabled={failed || editing !== null || lockArchive}
                 className="size-11 rounded-xl text-muted-foreground" onClick={() => void changeArchive(entry)}>
                 <ArchiveIcon aria-hidden="true" />
               </Button>
@@ -248,6 +255,7 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
         kind={kind}
         item={item}
         defaultType={categoryType}
+        lockType={item?.type === 'savings' && (linkedGoals === null || linkedGoals?.some(goal => goal.walletId === item.id))}
         displayName={item ? name(item) : ''}
         opening={item ? opening?.(item) : undefined}
         onClose={() => setEditing(null)}
@@ -316,6 +324,7 @@ function newEntry() {
 
 export function WalletsPage() {
   const store = useStore()
+  const { items: linkedGoals } = useCollection(store.goals)
   const { items: transactions, failed, retry } = useCollection<Transaction>(store.transactions)
   const today = useLocalToday()
   const balances = walletBalances(transactions ?? [], today)
@@ -323,6 +332,7 @@ export function WalletsPage() {
   return <ManagePage<Wallet>
     kind="wallets"
     repo={store.wallets}
+    linkedGoals={linkedGoals}
     ready={transactions !== null && !failed}
     retryRelated={failed ? retry : undefined}
     name={wallet => wallet.name}

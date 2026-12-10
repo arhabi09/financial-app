@@ -1,5 +1,6 @@
 {
   "nav": {
+    "label": "Main navigation",
     "addShort": "Add",
     "summary": "Summary",
     "transactions": "Transactions",
@@ -142,6 +143,7 @@
       "cash": "Cash",
       "bank": "Bank account",
       "ewallet": "Digital wallet",
+      "savings": "Savings",
       "other": "Other",
       "income": "Income",
       "expense": "Expenses"
@@ -579,5 +581,52 @@
     "notifySoon_one": "Tomorrow: {{name}}",
     "notifySoon_other": "In {{count}} days: {{name}}",
     "notifyBody": "{{amount}} · open Kantong to record it"
+  },
+  "goals": {
+    "navigation": "Budgets and goals",
+    "tab": "Goals",
+    "title": "Savings goals",
+    "add": "Add goal",
+    "edit": "Edit goal",
+    "name": "Goal name",
+    "amount": "Target amount",
+    "deadline": "Deadline",
+    "deadlineOptional": "Deadline (optional)",
+    "wallet": "Savings wallet",
+    "newWallet": "Create a savings wallet",
+    "walletName": "Wallet name (optional)",
+    "save": "Save goal",
+    "invalid": "Enter a name, a positive amount, and a valid deadline.",
+    "saveFailed": "Could not save the goal. Check that the wallet is still available and try again.",
+    "onlineRequired": "Connect to the internet to save changes to a goal.",
+    "empty": "No savings goals yet.",
+    "ofTarget": "of {{amount}}",
+    "progress": "Goal progress",
+    "walletTypeLocked": "The wallet type is locked while linked to a goal.",
+    "walletArchiveLocked": "Complete or delete the goal to archive the wallet.",
+    "walletUnavailable": "The goal wallet is unavailable.",
+    "missing": "Goal not found.",
+    "monthly": "Suggested monthly deposit",
+    "estimate": "Estimated completion",
+    "noEstimate": "No estimate yet",
+    "shortfall": "{{amount}} behind the current plan.",
+    "reached": "Congratulations, you reached your goal!",
+    "deposit": "Deposit",
+    "recurringDeposit": "Schedule recurring deposits",
+    "history": "Deposit and withdrawal history",
+    "depositEntry": "Deposit",
+    "withdrawal": "Withdrawal",
+    "noHistory": "No transfers for this goal yet.",
+    "raise": "Increase target amount",
+    "complete": "Mark complete",
+    "delete": "Delete goal",
+    "deleteBody": "Your wallet and transaction history will be kept.",
+    "status": {
+      "active": "In progress",
+      "onTrack": "On track",
+      "behind": "Behind",
+      "reached": "Reached",
+      "completed": "Complete"
+    }
   }
 }

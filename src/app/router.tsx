@@ -4,6 +4,7 @@ import { RegisterPage } from '@/features/auth/RegisterPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { BudgetDetailPage, BudgetsPage } from '@/features/budgets/BudgetsPage'
 import { CategoriesPage, WalletsPage } from '@/features/manage/ManagePages'
+import { GoalPage } from '@/features/goals/GoalsPage'
 import { FamilyPage } from '@/features/family/FamilyPage'
 import { ImportTransactionsPage } from '@/features/import/ImportTransactionsPage'
 import { ReconcileWalletPage } from '@/features/manage/ReconcileWalletPage'
@@ -31,6 +32,9 @@ export const routes: RouteObject[] = [
           { path: 'transactions/:id/edit', element: <AddTransactionPage />, handle: { hideMobileNav: true } },
           { path: 'budgets', element: <BudgetsPage /> },
           { path: 'budgets/:id', element: <BudgetDetailPage />, handle: { hideMobileNav: true } },
+          { path: 'goals/new', element: <GoalPage key="new" mode="new" />, handle: { hideMobileNav: true } },
+          { path: 'goals/:id/edit', element: <GoalPage key="edit" mode="edit" />, handle: { hideMobileNav: true } },
+          { path: 'goals/:id', element: <GoalPage key="detail" mode="detail" />, handle: { hideMobileNav: true } },
           { path: 'more', element: <MorePage /> },
           { path: 'family', element: <FamilyPage />, handle: { hideMobileNav: true } },
           { path: 'family/:id', element: <FamilyPage />, handle: { hideMobileNav: true } },

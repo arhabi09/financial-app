@@ -1,11 +1,12 @@
 import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, CloudOff, Info, PieChart, Plus, Tag } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { getCategoryName } from '@/data/categoryName'
 import { useStore } from '@/data/StoreProvider'
 import type { Budget, Category } from '@/data/types'
+import { GoalsPage } from '@/features/goals/GoalsPage'
 import { TransactionLoadState } from '@/features/transactions/TransactionLoadState'
 import type { TransactionData } from '@/features/transactions/useTransactionData'
 import type { Language } from '@/i18n'
@@ -80,6 +81,20 @@ function BudgetCards({ budgets, data, today }: { budgets: Budget[]; data: Transa
 
 export function BudgetsPage() {
   const { t } = useTranslation()
+  const [search] = useSearchParams()
+  const goals = search.get('tab') === 'goals'
+  const className = 'grid min-h-11 place-items-center rounded-lg px-2 text-sm font-semibold text-muted-foreground aria-[current=page]:bg-card aria-[current=page]:text-primary-ink'
+  return <>
+    <nav aria-label={t('goals.navigation')} className="mx-5 mt-4 grid max-w-sm grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+      <Link className={className} to="/budgets" aria-current={!goals ? 'page' : undefined}>{t('page.budgets')}</Link>
+      <Link className={className} to="/budgets?tab=goals" aria-current={goals ? 'page' : undefined}>{t('goals.tab')}</Link>
+    </nav>
+    {goals ? <GoalsPage /> : <BudgetList />}
+  </>
+}
+
+function BudgetList() {
+  const { t } = useTranslation()
   const { budgets, data, failed, retry } = useBudgetData()
   const [editing, setEditing] = useState(false)
   const [createdId, setCreatedId] = useState<string | null>(null)
@@ -98,7 +113,7 @@ export function BudgetsPage() {
     }} />
   </section>
 
-  return <section className={`flex flex-col gap-3 px-5 py-4 ${empty && !archived.length ? 'min-h-[calc(100dvh-4.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-3rem)]' : ''}`}>
+  return <section className={`flex flex-col gap-3 px-5 py-4 ${empty && !archived.length ? 'min-h-[calc(100dvh-8.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-7.25rem)]' : ''}`}>
     <header>
       <h1 className={titleClass}>{t('page.budgets')}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t('budget.subtitle')}</p>
