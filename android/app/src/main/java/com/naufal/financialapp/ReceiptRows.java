@@ -1,6 +1,7 @@
 package com.naufal.financialapp;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -19,9 +20,25 @@ final class ReceiptRows {
         final double height;
         final double width;
         final double slope;
+        final boolean hasGeometry;
+        final double left;
+        final double top;
+        final double right;
+        final double bottom;
+
+        Line(String text) {
+            this(text, new double[4], new double[4]);
+        }
 
         Line(String text, double[] xs, double[] ys) {
             this.text = text;
+            left = Arrays.stream(xs).min().getAsDouble();
+            top = Arrays.stream(ys).min().getAsDouble();
+            right = Arrays.stream(xs).max().getAsDouble();
+            bottom = Arrays.stream(ys).max().getAsDouble();
+            hasGeometry = right > left && bottom > top
+                && Double.isFinite(left) && Double.isFinite(top)
+                && Double.isFinite(right) && Double.isFinite(bottom);
             centerX = (xs[0] + xs[1] + xs[2] + xs[3]) / 4;
             centerY = (ys[0] + ys[1] + ys[2] + ys[3]) / 4;
             height = Math.max(1, (Math.hypot(xs[3] - xs[0], ys[3] - ys[0]) + Math.hypot(xs[2] - xs[1], ys[2] - ys[1])) / 2);
@@ -50,7 +67,16 @@ final class ReceiptRows {
     private ReceiptRows() {}
 
     static String join(List<Line> input) {
-        if (input.isEmpty()) return "";
+        StringBuilder result = new StringBuilder();
+        for (List<Line> row : group(input)) {
+            if (result.length() > 0) result.append('\n');
+            result.append(rowText(row));
+        }
+        return result.toString();
+    }
+
+    static List<List<Line>> group(List<Line> input) {
+        if (input.isEmpty()) return new ArrayList<>();
         double slope = medianSlope(input);
         // Order lines by their position perpendicular to the receipt's overall tilt.
         List<Line> lines = new ArrayList<>(input);
@@ -73,14 +99,19 @@ final class ReceiptRows {
             else best.lines.add(line);
         }
 
-        StringBuilder result = new StringBuilder();
+        List<List<Line>> grouped = new ArrayList<>(rows.size());
         for (Row row : rows) {
             row.lines.sort(Comparator.comparingDouble(line -> line.centerX + slope * line.centerY));
-            if (result.length() > 0) result.append('\n');
-            for (int index = 0; index < row.lines.size(); index++) {
-                if (index > 0) result.append(' ');
-                result.append(row.lines.get(index).text);
-            }
+            grouped.add(row.lines);
+        }
+        return grouped;
+    }
+
+    static String rowText(List<Line> row) {
+        StringBuilder result = new StringBuilder();
+        for (int index = 0; index < row.size(); index++) {
+            if (index > 0) result.append(' ');
+            result.append(row.get(index).text);
         }
         return result.toString();
     }

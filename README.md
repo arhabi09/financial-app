@@ -4,7 +4,7 @@ Aplikasi pencatatan keuangan pribadi yang mobile first: pemasukan, pengeluaran, 
 
 > **Status:** login dan sinkronisasi Firebase, dompet, transaksi, anggaran, serta dashboard Ringkasan sudah tersedia. Petunjuk build APK ada di bagian Android.
 > Detail fitur ada di [PRD](docs/superpowers/specs/2026-11-13-famfina-clone-design.md).
-> Status rilis dan langkah deploy web atau APK ada di [Handoff Kantong](docs/HANDOFF.md).
+> Status rilis dan langkah deploy ada di [Handoff Kantong](docs/HANDOFF.md). Untuk scan Gemini di Android, lihat [cara build APK uji](docs/HANDOFF.md#build-apk-uji-dengan-gemini).
 
 ## Kebutuhan
 

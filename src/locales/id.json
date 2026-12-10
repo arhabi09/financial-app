@@ -190,7 +190,29 @@
     "textCopied": "Teks disalin",
     "notDetected": "Isi manual",
     "apply": "Isi dari struk",
-    "applied": "Draf diisi dari foto. Cek detailnya sebelum simpan."
+    "applied": "Draf diisi dari foto. Cek detailnya sebelum simpan.",
+    "privacy": {
+      "title": "Pratinjau privasi struk",
+      "imageAlt": "Struk tersamar",
+      "zoomIn": "Perbesar",
+      "zoomOut": "Perkecil",
+      "close": "Tutup",
+      "continueLocal": "Lanjut secara lokal",
+      "unavailable": "Pratinjau penyamaran tidak tersedia. Kamu bisa lanjut dengan hasil scan lokal.",
+      "privateWords": "Kata yang ingin disamarkan",
+      "privateWordsHint": "Masukkan satu kata atau frasa per baris. Daftar ini hanya disimpan di perangkat ini.",
+      "saved": "Daftar kata untuk disamarkan tersimpan.",
+      "saveError": "Daftar kata untuk disamarkan gagal disimpan. Coba lagi.",
+      "consent": "Lanjut secara lokal kalau masih ada data pribadi yang terlihat. Google dapat menggunakan gambar ini untuk meningkatkan layanan Gemini gratis, termasuk melalui peninjauan manusia.",
+      "send": "Kirim ke AI",
+      "sending": "Gemini sedang membaca struk…",
+      "aiQuota": "Kuota Gemini tercapai atau layanan sedang sibuk. Kamu bisa lanjut dengan hasil lokal.",
+      "aiAppCheck": "Akses Gemini belum terverifikasi. Daftarkan token App Check untuk build uji ini.",
+      "aiUnavailable": "Gemini tidak tersedia untuk pratinjau ini. Kamu bisa lanjut dengan hasil lokal.",
+      "aiError": "Gemini gagal membaca struk. Kamu bisa lanjut dengan hasil lokal atau coba lagi.",
+      "aiUpdated": "Saran Gemini ditambahkan ke draf. Periksa sebelum memakai hasilnya.",
+      "aiEmpty": "Gemini belum menemukan detail tambahan yang bisa dipakai."
+    }
   },
   "transactions": {
     "historyDescription": "Riwayat uang masuk, keluar, dan transfer.",

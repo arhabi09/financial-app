@@ -26,7 +26,10 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.gms.common.moduleinstall.ModuleInstall;
 import com.google.android.gms.common.moduleinstall.ModuleInstallClient;
-import com.google.android.gms.common.moduleinstall.ModuleInstallRequest;
+import com.google.mlkit.vision.barcode.BarcodeScanner;
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions;
+import com.google.mlkit.vision.barcode.BarcodeScanning;
+import com.google.mlkit.vision.barcode.common.Barcode;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanner;
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
@@ -41,8 +44,13 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 @CapacitorPlugin(name = "ReceiptScanner")
 public class ReceiptScannerPlugin extends Plugin {
@@ -51,6 +59,10 @@ public class ReceiptScannerPlugin extends Plugin {
     private static final int CAMERA_GRANTS =
         Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final long MAX_IMAGE_BYTES = 32L * 1024 * 1024;
+
+    // Review ownership and preview consent are confined to the main thread.
+    private ReceiptReviewSession reviewSession;
+    private volatile boolean destroyed;
 
     // Accessed on the main thread together with Capacitor's activity callbacks.
     private boolean scanInProgress;
@@ -79,12 +91,170 @@ public class ReceiptScannerPlugin extends Plugin {
         getBridge().executeOnMainThread(() -> launchScan(call, "camera".equals(source)));
     }
 
+    @PluginMethod
+    public void redact(PluginCall call) {
+        getBridge().executeOnMainThread(() -> {
+            ReceiptReviewSession session = matchingReview(call);
+            if (session == null) {
+                rejectExpiredReview(call);
+                return;
+            }
+            long version = session.consent.beginRedaction();
+            getBridge().execute(() -> renderPreview(call, session, version));
+        });
+    }
+
+    private void renderPreview(PluginCall call, ReceiptReviewSession session, long version) {
+        try {
+            JSONObject data = call.getData();
+            ReceiptPreviewConsent.Encoded encoded = session.render(readPrivateWords(data));
+            getBridge().executeOnMainThread(() -> {
+                ReceiptPreviewConsent.Preview preview = session.consent.publish(
+                    version, encoded, session.aiEligible && ReceiptAi.isAvailable()
+                );
+                if (preview == null) {
+                    rejectExpiredReview(call);
+                    return;
+                }
+                JSObject response = new JSObject();
+                response.put("image", preview.image);
+                if (preview.id != null) {
+                    response.put("previewId", preview.id);
+                }
+                call.resolve(response);
+            });
+        } catch (JSONException | IllegalArgumentException error) {
+            call.reject("Receipt redaction requires valid private words and image geometry.", "INVALID_REDACTION");
+        } catch (IllegalStateException error) {
+            rejectExpiredReview(call);
+        } catch (ReceiptReviewSession.ImageTooLargeException error) {
+            call.reject("The redacted receipt is too large to preview.", "REDACTION_TOO_LARGE");
+        } catch (IOException | RuntimeException | OutOfMemoryError error) {
+            call.reject("Could not render a redacted receipt.", "REDACTION_FAILED");
+        }
+    }
+
+    @PluginMethod
+    public void analyze(PluginCall call) {
+        getBridge().executeOnMainThread(() -> analyzePreview(call));
+    }
+
+    private void analyzePreview(PluginCall call) {
+        ReceiptReviewSession session = matchingReview(call);
+        if (!ReceiptAi.isAvailable() || session == null || !session.aiEligible) {
+            call.reject("Receipt AI is unavailable for this review.", "AI_UNAVAILABLE");
+            return;
+        }
+
+        Set<String> fields;
+        try {
+            fields = readAiFields(call.getData());
+        } catch (JSONException error) {
+            call.reject("Receipt AI requires a non-empty list of supported fields.", "AI_FAILED");
+            return;
+        }
+
+        String previewId = call.getString("previewId");
+        if (session.consent.isAnalyzing(previewId)) {
+            call.reject("Receipt analysis is already in progress.", "AI_FAILED");
+            return;
+        }
+        Object request = new Object();
+        byte[] jpeg = session.consent.beginAnalysis(previewId, request);
+        if (jpeg == null) {
+            call.reject("Receipt preview is unavailable or has expired.", "AI_UNAVAILABLE");
+            return;
+        }
+
+        try {
+            session.consent.setCancellation(ReceiptAi.analyze(jpeg, fields, (json, errorCode) -> {
+                if (destroyed) {
+                    return;
+                }
+                if (!session.consent.finishAnalysis(request)) {
+                    call.reject("Receipt preview is unavailable or has expired.", "AI_UNAVAILABLE");
+                } else if (errorCode != null) {
+                    call.reject("Receipt analysis could not be completed.", errorCode);
+                } else {
+                    JSObject response = new JSObject();
+                    response.put("json", json);
+                    call.resolve(response);
+                }
+            }));
+        } catch (RuntimeException error) {
+            session.consent.finishAnalysis(request);
+            call.reject("Receipt analysis could not be started.", "AI_FAILED");
+        }
+    }
+
+    private ReceiptReviewSession matchingReview(PluginCall call) {
+        ReceiptReviewSession session = reviewSession;
+        return !destroyed && session != null && session.id.equals(call.getString("reviewId")) ? session : null;
+    }
+
+    private static Set<String> readAiFields(JSONObject data) throws JSONException {
+        JSONArray fields = data.getJSONArray("fields");
+        if (fields.length() == 0 || fields.length() > 3) {
+            throw new JSONException("Unsupported receipt fields.");
+        }
+        Set<String> result = new LinkedHashSet<>();
+        for (int index = 0; index < fields.length(); index++) {
+            Object field = fields.get(index);
+            if (!"amountIdr".equals(field) && !"merchant".equals(field) && !"items".equals(field)) {
+                throw new JSONException("Unsupported receipt field.");
+            }
+            result.add((String) field);
+        }
+        return result;
+    }
+
+    @PluginMethod
+    public void discard(PluginCall call) {
+        String id = call.getString("reviewId");
+        getBridge().executeOnMainThread(() -> {
+            if (reviewSession != null && reviewSession.id.equals(id)) {
+                releaseReview();
+            }
+            call.resolve();
+        });
+    }
+
+    private void releaseReview() {
+        ReceiptReviewSession session = reviewSession;
+        reviewSession = null;
+        if (session != null) {
+            session.close();
+        }
+    }
+
+    private static void rejectExpiredReview(PluginCall call) {
+        call.reject("Receipt review is unavailable or has expired.", "REVIEW_UNAVAILABLE");
+    }
+
+    private static List<String> readPrivateWords(JSONObject data) throws JSONException {
+        JSONArray words = data.getJSONArray("privateWords");
+        List<String> result = new ArrayList<>(words.length());
+        for (int index = 0; index < words.length(); index++) {
+            Object word = words.get(index);
+            if (!(word instanceof String)) {
+                throw new JSONException("Private words must be strings.");
+            }
+            result.add((String) word);
+        }
+        return result;
+    }
+
     private void launchScan(PluginCall call, boolean useCamera) {
         if (scanInProgress) {
             call.reject("A receipt scan is already in progress.", "SCAN_IN_PROGRESS");
             return;
         }
 
+        if (destroyed) {
+            call.reject("Receipt scanner is unavailable.", "SCANNER_UNAVAILABLE");
+            return;
+        }
+        releaseReview();
         scanInProgress = true;
         removeStaleImages(cameraDirectory());
         removeStaleImages(galleryDirectory());
@@ -97,8 +267,7 @@ public class ReceiptScannerPlugin extends Plugin {
 
     /**
      * Google's document scanner finds the receipt's edges, straightens it and removes shadows,
-     * which reads far better than a raw photo. Play services downloads the scanner on first use;
-     * until it is installed, or without Play services, the camera app takes the photo instead.
+     * which reads far better than a raw photo. Use it only when already installed.
      */
     private void launchDocumentScanner(PluginCall call) {
         GmsDocumentScannerOptions options = new GmsDocumentScannerOptions.Builder()
@@ -114,12 +283,13 @@ public class ReceiptScannerPlugin extends Plugin {
             ModuleInstallClient modules = ModuleInstall.getClient(getContext());
             modules.areModulesAvailable(scanner)
                 .addOnSuccessListener(availability -> {
+                    if (destroyed) {
+                        return;
+                    }
                     if (availability.areModulesAvailable()) {
                         startDocumentScanner(call, scanner);
                         return;
                     }
-                    // Its own screen would only report an error, so download it for the next scan.
-                    modules.installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build());
                     fallBackToCamera(call, null);
                 })
                 .addOnFailureListener(error -> fallBackToCamera(call, error));
@@ -131,6 +301,9 @@ public class ReceiptScannerPlugin extends Plugin {
     private void startDocumentScanner(PluginCall call, GmsDocumentScanner scanner) {
         scanner.getStartScanIntent(getActivity())
             .addOnSuccessListener(sender -> {
+                if (destroyed) {
+                    return;
+                }
                 try {
                     awaitingResult = true;
                     documentLauncher.launch(new IntentSenderRequest.Builder(sender).build());
@@ -142,6 +315,9 @@ public class ReceiptScannerPlugin extends Plugin {
     }
 
     private void fallBackToCamera(PluginCall call, Exception error) {
+        if (destroyed) {
+            return;
+        }
         Log.w(TAG, "Document scanner unavailable; using the camera app.", error);
         awaitingResult = false;
         documentCallId = null;
@@ -227,6 +403,10 @@ public class ReceiptScannerPlugin extends Plugin {
 
     private void readAndRecognize(PluginCall call, boolean useCamera, File captured, Uri selected) {
         try {
+            if (destroyed) {
+                deleteImage(captured);
+                return;
+            }
             recognize(call, readImage(useCamera, captured, selected));
         } catch (ImageTooLargeException error) {
             getBridge().executeOnMainThread(
@@ -268,6 +448,10 @@ public class ReceiptScannerPlugin extends Plugin {
     }
 
     private void recognize(PluginCall call, Bitmap bitmap) {
+        if (destroyed) {
+            bitmap.recycle();
+            return;
+        }
         TextRecognizer recognizer;
         try {
             recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
@@ -282,15 +466,14 @@ public class ReceiptScannerPlugin extends Plugin {
         try {
             recognizer.process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener(task -> {
                 recognizer.close();
-                bitmap.recycle();
-                if (task.isSuccessful()) {
-                    scanInProgress = false;
-                    JSObject response = new JSObject();
-                    response.put("text", readVisualRows(task.getResult()));
-                    call.resolve(response);
-                } else {
-                    rejectScan(call, "Could not recognize receipt text.", "OCR_FAILED");
+                if (destroyed || !task.isSuccessful()) {
+                    bitmap.recycle();
+                    if (!destroyed) {
+                        rejectScan(call, "Could not recognize receipt text.", "OCR_FAILED");
+                    }
+                    return;
                 }
+                completeRecognition(call, bitmap, task.getResult());
             });
         } catch (RuntimeException | OutOfMemoryError error) {
             recognizer.close();
@@ -301,27 +484,117 @@ public class ReceiptScannerPlugin extends Plugin {
         }
     }
 
-    private static String readVisualRows(Text recognized) {
+    private void completeRecognition(PluginCall call, Bitmap bitmap, Text recognized) {
+        String text = recognized.getText();
+        ReceiptReviewSession review = null;
+        try {
+            List<ReceiptRows.Line> lines = readLines(recognized);
+            if (!lines.isEmpty() && lines.stream().allMatch(line -> line.hasGeometry)) {
+                text = ReceiptRows.join(lines);
+            }
+            if (call.getBoolean("preparePrivacy", false)) {
+                boolean aiEligible = ReceiptAi.isAvailable() && !text.trim().isEmpty()
+                    && !ReceiptPaymentProof.matches(recognized.getText())
+                    && !ReceiptPaymentProof.matches(text);
+                review = new ReceiptReviewSession(bitmap, lines, aiEligible);
+            }
+        } catch (RuntimeException | OutOfMemoryError error) {
+            Log.w(TAG, "Receipt geometry or privacy review unavailable.");
+        } finally {
+            if (review == null) {
+                bitmap.recycle();
+            }
+        }
+
+        if (review == null) {
+            resolveScan(call, text, null);
+        } else {
+            findBarcodeBounds(call, text, bitmap, review);
+        }
+    }
+
+    private void findBarcodeBounds(PluginCall call, String text, Bitmap bitmap, ReceiptReviewSession review) {
+        BarcodeScanner scanner;
+        try {
+            scanner = BarcodeScanning.getClient(new BarcodeScannerOptions.Builder()
+                .enableAllPotentialBarcodes()
+                .build());
+        } catch (RuntimeException | OutOfMemoryError error) {
+            review.close();
+            resolveScan(call, text, null);
+            return;
+        }
+
+        try {
+            scanner.process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener(task -> {
+                scanner.close();
+                if (task.isSuccessful() && !destroyed) {
+                    try {
+                        List<Rect> bounds = new ArrayList<>();
+                        for (Barcode barcode : task.getResult()) {
+                            bounds.add(barcode.getBoundingBox());
+                        }
+                        review.setBarcodeBounds(bounds);
+                        resolveScan(call, text, review);
+                        return;
+                    } catch (RuntimeException | OutOfMemoryError error) {
+                        Log.w(TAG, "Barcode geometry unavailable for receipt privacy review.");
+                    }
+                }
+                review.close();
+                resolveScan(call, text, null);
+            });
+        } catch (RuntimeException | OutOfMemoryError error) {
+            scanner.close();
+            review.close();
+            resolveScan(call, text, null);
+        }
+    }
+
+    private void resolveScan(PluginCall call, String text, ReceiptReviewSession review) {
+        if (destroyed) {
+            if (review != null) review.close();
+            return;
+        }
+        reviewSession = review;
+        scanInProgress = false;
+        JSObject response = new JSObject();
+        response.put("text", text);
+        if (review != null) {
+            response.put("reviewId", review.id);
+        }
+        call.resolve(response);
+    }
+
+    private static List<ReceiptRows.Line> readLines(Text recognized) {
         List<ReceiptRows.Line> lines = new ArrayList<>();
         for (Text.TextBlock block : recognized.getTextBlocks()) {
             for (Text.Line line : block.getLines()) {
-                Point[] corners = line.getCornerPoints();
-                Rect box = line.getBoundingBox();
-                double[] xs;
-                double[] ys;
-                if (corners != null && corners.length == 4) {
-                    xs = new double[] { corners[0].x, corners[1].x, corners[2].x, corners[3].x };
-                    ys = new double[] { corners[0].y, corners[1].y, corners[2].y, corners[3].y };
-                } else if (box != null) {
-                    xs = new double[] { box.left, box.right, box.right, box.left };
-                    ys = new double[] { box.top, box.top, box.bottom, box.bottom };
-                } else {
-                    continue;
+                if (!line.getText().trim().isEmpty()) {
+                    lines.add(readLine(line));
                 }
-                lines.add(new ReceiptRows.Line(line.getText(), xs, ys));
             }
         }
-        return lines.isEmpty() ? recognized.getText() : ReceiptRows.join(lines);
+        return lines;
+    }
+
+    private static ReceiptRows.Line readLine(Text.Line line) {
+        String text = line.getText();
+        Point[] corners = line.getCornerPoints();
+        if (corners != null && corners.length == 4) {
+            double[] xs = { corners[0].x, corners[1].x, corners[2].x, corners[3].x };
+            double[] ys = { corners[0].y, corners[1].y, corners[2].y, corners[3].y };
+            ReceiptRows.Line located = new ReceiptRows.Line(text, xs, ys);
+            if (located.hasGeometry) {
+                return located;
+            }
+        }
+        Rect box = line.getBoundingBox();
+        if (box != null && !box.isEmpty()) {
+            return new ReceiptRows.Line(text, new double[] { box.left, box.right, box.right, box.left },
+                new double[] { box.top, box.top, box.bottom, box.bottom });
+        }
+        return new ReceiptRows.Line(text);
     }
 
     /** The document scanner hands back a file in this app's cache; accept no other file URI. */
@@ -421,6 +694,23 @@ public class ReceiptScannerPlugin extends Plugin {
                 deleteImage(image);
             }
         }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        destroyed = true;
+        releaseReview();
+        if (documentCallId != null) {
+            PluginCall call = getBridge().getSavedCall(documentCallId);
+            if (call != null) {
+                getBridge().releaseCall(call);
+            }
+            documentCallId = null;
+        }
+        if (!getActivity().isChangingConfigurations()) {
+            deleteImage(releaseCameraFile());
+        }
+        super.handleOnDestroy();
     }
 
     @Override

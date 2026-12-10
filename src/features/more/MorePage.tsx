@@ -2,6 +2,7 @@ import {
   ChevronRight, FileSpreadsheet, Globe, LogOut, Monitor, Moon, Repeat, Sun, Tags, UserRound, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react'
+import { Capacitor } from '@capacitor/core'
 import { Link } from 'react-router'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +23,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useStore } from '@/data/StoreProvider'
 import type { Theme } from '@/data/types'
 import { ReminderSettings } from '@/features/recurring/ReminderSettings'
+import { ReceiptPrivacySettings } from '@/features/transactions/ReceiptPrivacySettings'
 import { useSettings } from '@/features/settings/useSettings'
 import { authErrorKey, googleWasCancelled } from '@/features/auth/authErrors'
 import type { Language } from '@/i18n'
@@ -219,6 +221,7 @@ export function MorePage() {
         />
       </section>
       <ReminderSettings />
+      {user && Capacitor.getPlatform() === 'android' && <ReceiptPrivacySettings key={user.uid} uid={user.uid} />}
       <AccountSection />
     </section>
   )
