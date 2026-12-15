@@ -1,3 +1,4 @@
+import { KantongMark } from '@/app/KantongBrand'
 import { useTransactionSession } from './transactionSession'
 import { TransactionActions } from './TransactionActions'
 import { EntryPicker } from '@/features/manage/EntryPicker'
@@ -291,9 +292,12 @@ export function TransactionsPage() {
   const { data, failed, retry } = useTransactionData()
   const { key } = useLocation()
   return <section className="space-y-5 px-5 py-5 md:px-6">
-    <header className="space-y-1.5">
-      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t('page.transactions')}</h1>
-      <p className="text-sm text-muted-foreground">{t('transactions.historyDescription')}</p>
+    <header className="flex items-start justify-between gap-3">
+      <div className="space-y-1.5">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t('page.transactions')}</h1>
+        <p className="text-sm text-muted-foreground">{t('transactions.historyDescription')}</p>
+      </div>
+      <KantongMark className="md:hidden" />
     </header>
     {!data || failed ? <TransactionLoadState failed={failed} retry={retry} /> : <TransactionList key={key} data={data} />}
   </section>
