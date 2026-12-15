@@ -1,4 +1,4 @@
-# Financial App
+# <img src="public/favicon.svg" width="36" alt=""> Kantong
 
 Aplikasi pencatatan keuangan pribadi yang mobile first: pemasukan, pengeluaran, dompet, kategori, anggaran, dan dashboard bulanan/tahunan, dalam Bahasa Indonesia dan Inggris. Dibangun dengan React 19, datanya disimpan di **Firebase (Firestore)** dengan login email + password, dan dibungkus Capacitor supaya bisa di-install di Android. Data yang sama bisa dibuka dari HP maupun browser laptop, dan tetap bisa dipakai saat offline.
 
@@ -6,7 +6,13 @@ Aplikasi pencatatan keuangan pribadi yang mobile first: pemasukan, pengeluaran, 
 > Detail fitur ada di [PRD](docs/superpowers/specs/2026-11-13-famfina-clone-design.md).
 > Status rilis dan langkah deploy ada di [Handoff Kantong](docs/HANDOFF.md). Untuk scan Gemini di Android, lihat [cara build APK uji](docs/HANDOFF.md#build-apk-uji-dengan-gemini).
 
-## Pencatatan transaksi di Kantong 1.15
+## Pencatatan transaksi di Kantong 1.17
+
+Logo **K Pocket** memadukan huruf K putih dan koin hijau limau di atas latar biru. Logo ini muncul di ikon dan layar pembuka Android, tab browser, halaman masuk dan daftar, serta navigasi aplikasi. [SVG](docs/brand/kantong.svg) dan [PNG](docs/brand/kantong.png) tersedia untuk materi pendukung.
+
+- **Beranda Transaksi** — setelah masuk, ketuk **+** di kanan bawah. Pilih **Dompet** langsung dari navigasi utama. Formulir tambah dan edit dompet, kategori, dan anggaran memiliki halaman sendiri.
+- **Isi draf** — gunakan tombol nominal cepat, cari kategori atau dompet, atau tambahkan pilihan baru dari panel tanpa keluar dari draf. Untuk transfer, pilih dua dompet berbeda. Periksa perkiraan saldo akhir pada tanggal transaksi, termasuk biaya admin.
+- **Kelola riwayat** — geser ke kiri atau buka menu **…** untuk mengedit, menduplikasi, atau menghapus transaksi. Duplikat menjadi draf bertanggal hari ini. Pilih **Urungkan** dalam 8 detik untuk memulihkan transaksi yang dihapus beserta biaya terkait. Filter dan posisi daftar dipertahankan setelah mengedit. **Reset filter** mengembalikan daftar bulan berjalan.
 
 - **Quick Add di Android** — di widget Kantong, pilih Keluar, Masuk, atau Scan. Kalau menekan lama ikon aplikasi, pilih Pengeluaran, Pemasukan, atau Scan. Di Quick Add, isi nominal langsung atau pilih Ketik atau Bicara. Formulir ringkas mengingat dompet dan kategori terakhir per jenis transaksi. Gunakan Detail lengkap untuk melanjutkan di editor. Total hari ini hanya muncul di widget lebar jika pengguna menonaktifkan Sembunyikan nominal di widget pada menu Lainnya.
 - **Ketik transaksi** — dari Tambah transaksi, coba `makan siang 25rb pake gopay` atau `transfer BCA ke DANA 200rb admin 2.500`. Pilih Isi formulir, periksa draf, lalu simpan.
