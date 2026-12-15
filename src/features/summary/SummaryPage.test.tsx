@@ -14,7 +14,7 @@ test('renders spending and current budgets in month view and twelve months in ye
     { id: 'lunch', type: 'expense', amount: 25000, walletId: 'cash', categoryId: 'default-food', date, note: '', createdAt: now, updatedAt: now },
   ] })
   const user = userEvent.setup()
-  renderApp('/', { store })
+  renderApp('/summary', { store })
   expect(await screen.findByRole('heading', { name: 'Pengeluaran per kategori' })).toBeInTheDocument()
   expect(screen.getByText('Makanan & Minuman')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Makan bulanan' })).toBeInTheDocument()
@@ -32,7 +32,7 @@ test('a budget read error leaves monthly and yearly financial reports available'
     return () => {}
   }
   const user = userEvent.setup()
-  renderApp('/', { store })
+  renderApp('/summary', { store })
   expect(await screen.findByRole('heading', { name: 'Pengeluaran per kategori' })).toBeInTheDocument()
   expect(screen.getByRole('alert')).toHaveTextContent('Data gagal dimuat.')
   await user.click(screen.getByRole('button', { name: 'Tahun' }))
@@ -58,7 +58,7 @@ test('dashboard cards drill down to the selected period and preserve its filters
   expect(await screen.findByRole('heading', { name: /saldo akhir/i })).toBeVisible()
   expect(screen.getByText('Tunai')).toBeVisible()
   expect(screen.getByText('Penyesuaian saldo')).toBeVisible()
-  expect(screen.getByRole('link', { name: 'Lihat dompet' })).toHaveAttribute('href', '/more/wallets')
+  expect(screen.getByRole('link', { name: 'Lihat dompet' })).toHaveAttribute('href', '/wallets')
 
   await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Ringkasan' }))
   await user.click(await screen.findByRole('link', { name: /Pemasukan.*Rp 200\.000/i }))

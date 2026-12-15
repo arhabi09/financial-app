@@ -1,7 +1,8 @@
 import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, CloudOff, Info, PieChart, Plus, Tag } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useMatch, useParams, useSearchParams } from 'react-router'
+import { useEditorNavigation } from '@/app/useEditorNavigation'
 import { Button } from '@/components/ui/button'
 import { getCategoryName } from '@/data/categoryName'
 import { useStore } from '@/data/StoreProvider'
@@ -82,21 +83,22 @@ function BudgetCards({ budgets, data, today }: { budgets: Budget[]; data: Transa
 export function BudgetsPage() {
   const { t } = useTranslation()
   const [search] = useSearchParams()
-  const goals = search.get('tab') === 'goals'
+  const creating = Boolean(useMatch('/budgets/new'))
+  const goals = !creating && search.get('tab') === 'goals'
   const className = 'grid min-h-11 place-items-center rounded-lg px-2 text-sm font-semibold text-muted-foreground aria-[current=page]:bg-card aria-[current=page]:text-primary-ink'
   return <>
-    <nav aria-label={t('goals.navigation')} className="mx-5 mt-4 grid max-w-sm grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+    {!creating && <nav aria-label={t('goals.navigation')} className="mx-5 mt-4 grid max-w-sm grid-cols-2 gap-1 rounded-xl bg-muted p-1">
       <Link className={className} to="/budgets" aria-current={!goals ? 'page' : undefined}>{t('page.budgets')}</Link>
       <Link className={className} to="/budgets?tab=goals" aria-current={goals ? 'page' : undefined}>{t('goals.tab')}</Link>
-    </nav>
-    {goals ? <GoalsPage /> : <BudgetList />}
+    </nav>}
+    {goals ? <GoalsPage /> : <BudgetList creating={creating} />}
   </>
 }
 
-function BudgetList() {
+function BudgetList({ creating }: { creating: boolean }) {
   const { t } = useTranslation()
   const { budgets, data, failed, retry } = useBudgetData()
-  const [editing, setEditing] = useState(false)
+  const { open, close } = useEditorNavigation('/budgets', creating)
   const [createdId, setCreatedId] = useState<string | null>(null)
   const today = useLocalToday()
   const { month } = useBudgetDateFormats()
@@ -106,11 +108,11 @@ function BudgetList() {
   const empty = ready && active.length === 0
   const created = active.find(budget => budget.id === createdId)
 
-  if (editing && ready) return <section className="mx-auto max-w-2xl px-5 py-4">
-    <BudgetEditor categories={data.categories} done={budget => {
+  if (creating) return <section className="mx-auto max-w-2xl px-5 py-4">
+    {!ready ? <TransactionLoadState failed={failed} retry={retry} /> : <BudgetEditor categories={data.categories} done={budget => {
       setCreatedId(budget?.id ?? null)
-      setEditing(false)
-    }} />
+      close()
+    }} />}
   </section>
 
   return <section className={`flex flex-col gap-3 px-5 py-4 ${empty && !archived.length ? 'min-h-[calc(100dvh-8.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-7.25rem)]' : ''}`}>
@@ -134,7 +136,7 @@ function BudgetList() {
         </span>
         <p className="ml-auto text-muted-foreground">{t('budget.activeCount', { count: active.length })}</p>
         {!empty && <Button type="button" className="min-h-11 min-w-11 rounded-xl"
-          aria-label={t('budget.add')} title={t('budget.add')} onClick={() => setEditing(true)}>
+          aria-label={t('budget.add')} title={t('budget.add')} onClick={() => open('/budgets/new')}>
           <Plus aria-hidden="true" /><span className="hidden sm:inline">{t('budget.add')}</span>
         </Button>}
       </div>
@@ -146,7 +148,7 @@ function BudgetList() {
           <h2 className="text-2xl font-bold tracking-tight">{t('budget.emptyTitle')}</h2>
           <p className="mx-auto mt-2 max-w-xs text-sm text-muted-foreground">{t('budget.emptyHint')}</p>
         </div>
-        <Button type="button" className="mx-auto mt-auto h-[3.25rem] w-full max-w-sm rounded-2xl font-semibold" onClick={() => setEditing(true)}>
+        <Button type="button" className="mx-auto mt-auto h-[3.25rem] w-full max-w-sm rounded-2xl font-semibold" onClick={() => open('/budgets/new')}>
           {t('budget.add')}<Plus aria-hidden="true" />
         </Button>
       </> : <BudgetCards budgets={active} data={data} today={today} />}
@@ -163,7 +165,9 @@ function BudgetDetail({ budget, data }: { budget: Budget; data: TransactionData 
   const { language, range: dateFormat } = useBudgetDateFormats()
   const store = useStore()
   const [reference, setReference] = useState<string | null>(null)
-  const [editing, setEditing] = useState(false)
+  const editing = Boolean(useMatch('/budgets/:id/edit'))
+  const detail = '/budgets/' + encodeURIComponent(budget.id)
+  const { open, close } = useEditorNavigation(detail, editing)
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
   const today = useLocalToday()
@@ -188,10 +192,12 @@ function BudgetDetail({ budget, data }: { budget: Budget; data: TransactionData 
     }
   }
 
-  if (editing) return <BudgetEditor budget={budget} categories={data.categories} done={() => {
-    setEditing(false)
-    setReference(null)
-  }} />
+  if (editing) return <>
+    <button type="button" onClick={close} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+      <ArrowLeft size={18} aria-hidden="true" />{budget.name}
+    </button>
+    <BudgetEditor budget={budget} categories={data.categories} done={close} />
+  </>
 
   return <>
     <header>
@@ -239,7 +245,7 @@ function BudgetDetail({ budget, data }: { budget: Budget; data: TransactionData 
           const date = formatDate(item.date, language, 'short')
           const wallet = wallets.get(item.walletId)
           return <li key={item.id}>
-            <Link to={`/transactions/${encodeURIComponent(item.linkedTransferId ?? item.id)}/edit`}
+            <Link state={{ from: true }} to={`/transactions/${encodeURIComponent(item.linkedTransferId ?? item.id)}/edit`}
               className="flex min-h-[3.625rem] flex-wrap items-center gap-2.5 rounded-lg py-2 hover:bg-muted/60 focus-visible:outline-2">
               <CategoryBadge category={category} className="bg-lavender-soft text-lavender-ink" />
               <div className="min-w-0 flex-1 basis-20">
@@ -265,7 +271,7 @@ function BudgetDetail({ budget, data }: { budget: Budget; data: TransactionData 
         })}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={busy} onClick={() => setEditing(true)}>{t('manage.editAction')}</Button>
+        <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={busy} onClick={() => open(detail + '/edit')}>{t('manage.editAction')}</Button>
         <Button type="button" variant="ghost" className="h-11 rounded-xl" disabled={busy} onClick={() => void toggleArchive()}>
           {t(budget.archived ? 'manage.restore' : 'manage.archive')}
         </Button>
@@ -278,12 +284,13 @@ function BudgetDetail({ budget, data }: { budget: Budget; data: TransactionData 
 export function BudgetDetailPage() {
   const { t } = useTranslation()
   const { id } = useParams()
+  const editing = Boolean(useMatch('/budgets/:id/edit'))
   const { budgets, data, failed, retry } = useBudgetData()
   const budget = budgets?.find(item => item.id === id)
   return <section className="mx-auto max-w-2xl space-y-4 px-5 py-4">
-    <Link to="/budgets" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2">
+    {!editing && <Link to="/budgets" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2">
       <ArrowLeft className="size-5 text-foreground" aria-hidden="true" />{t('page.budgets')}
-    </Link>
+    </Link>}
     {!budgets || !data || failed ? <TransactionLoadState failed={failed} retry={retry} /> :
       budget ? <BudgetDetail key={budget.id} budget={budget} data={data} /> :
         <p role="status" className="rounded-2xl border bg-card p-4">{t('budget.missing')}</p>}

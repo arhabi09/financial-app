@@ -18,7 +18,7 @@ test.each([
   const store = createMemoryStore()
   await store.wallets.create(wallet)
   const user = userEvent.setup()
-  renderApp('/more/wallets', { store })
+  renderApp('/wallets', { store })
 
   await user.click(await screen.findByRole('link', { name: 'Rekonsiliasi saldo Tunai' }))
   const input = await screen.findByLabelText('Saldo aktual')
@@ -61,7 +61,7 @@ test('blocks reconciliation if it leaves a scheduled expense without funds', asy
     note: '', createdAt: future, updatedAt: future,
   }] })
   const user = userEvent.setup()
-  renderApp('/more/wallets/cash/reconcile', { store })
+  renderApp('/wallets/cash/reconcile', { store })
   await user.type(await screen.findByLabelText('Saldo aktual'), '50000')
   expect(await screen.findByRole('alert')).toHaveTextContent('saldo Tunai negatif')
   expect(screen.getByRole('button', { name: 'Tinjau penyesuaian' })).toBeDisabled()
@@ -71,7 +71,7 @@ test('requires a new review if the opening balance changes before confirmation',
   const store = createMemoryStore()
   await store.wallets.create(wallet)
   const user = userEvent.setup()
-  renderApp('/more/wallets/cash/reconcile', { store })
+  renderApp('/wallets/cash/reconcile', { store })
 
   await user.type(await screen.findByLabelText('Saldo aktual'), '125000')
   await user.click(screen.getByRole('button', { name: 'Tinjau penyesuaian' }))

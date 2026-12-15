@@ -1,4 +1,28 @@
 {
+  "ux": {
+    "blockDelete": "Transaksi tidak bisa dihapus karena saldo akan negatif.",
+    "discard": "Buang perubahan yang belum disimpan?",
+    "walletSearch": "Cari dompet",
+    "categorySearch": "Cari kategori",
+    "close": "Tutup",
+    "noResults": "Tidak ada hasil",
+    "deleted": "Transaksi dihapus",
+    "undo": "Urungkan",
+    "undoFailed": "Transaksi tidak dapat dipulihkan. Periksa perubahan saldo atau data.",
+    "projected": "Perkiraan saldo akhir pada tanggal transaksi",
+    "twoWallets": "Transfer perlu dua dompet berbeda. Tambah dompet dari pilihan di bawah.",
+    "reset": "Reset filter",
+    "allWallets": "Semua dompet",
+    "allCategories": "Semua kategori",
+    "duplicate": "Duplikat",
+    "actions": "Aksi transaksi",
+    "back": "Kembali",
+    "done": "Selesai",
+    "saving": "Menyimpan…",
+    "thousand": "rb",
+    "linkFailed": "Jadwal tersimpan, tetapi belum tertaut ke transaksi. Periksa daftar jadwal.",
+    "partial": "Transaksi tersimpan, tetapi jadwal gagal diperbarui. Periksa transaksi berulang."
+  },
   "quick": {
     "type": "Ketik transaksi",
     "speak": "Bicara",
@@ -100,7 +124,6 @@
   },
   "nav": {
     "label": "Navigasi utama",
-    "addShort": "Tambah",
     "summary": "Ringkasan",
     "transactions": "Transaksi",
     "add": "Tambah transaksi",
@@ -120,7 +143,6 @@
     "finance": "Keuangan",
     "data": "Data",
     "appearance": "Tampilan",
-    "walletHint": "Lihat dan cocokkan saldo",
     "categoryHint": "Kelola label transaksi",
     "familyHint": "Catat uang bersama",
     "importHint": "PDF OCBC, mutasi CSV/XLSX dan rekap Famfina",
@@ -193,6 +215,7 @@
     "cancel": "Batal"
   },
   "manage": {
+    "missing": "Data tidak ditemukan.",
     "description": {
       "wallets": "Lihat saldo dan pilih dompet yang ingin kamu cocokkan.",
       "categories": "Kelompokkan transaksi agar lebih mudah dipahami."

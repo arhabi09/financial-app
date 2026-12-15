@@ -250,7 +250,7 @@ export function ReceiptCapture({ autoScan, uid, categories, wallets, transaction
         <span>{t('receipt.chooseType')}</span>
         <select value={transactionType} onChange={event => setTransactionType(event.target.value as TransactionType | '')}
           className="h-11 w-full rounded-xl border bg-card px-3 text-base">
-          <option value="">{t('receipt.chooseTypeOption')}</option>
+          <option value="" disabled hidden>{t('receipt.chooseTypeOption')}</option>
           <option value="expense">{t('transactions.types.expense')}</option>
           <option value="income">{t('transactions.types.income')}</option>
           <option value="transfer">{t('transactions.types.transfer')}</option>

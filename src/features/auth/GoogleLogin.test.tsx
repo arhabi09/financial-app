@@ -6,7 +6,7 @@ test('continues to the dashboard after signing in with Google', async () => {
   const user = userEvent.setup()
   renderApp('/login', { user: null })
   await user.click(await screen.findByRole('button', { name: 'Masuk dengan Google' }))
-  expect(await screen.findByRole('heading', { name: 'Ringkasan' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Transaksi' })).toBeInTheDocument()
 })
 
 test('shows guidance for a Google credential that needs linking', async () => {

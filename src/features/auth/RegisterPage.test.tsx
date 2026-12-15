@@ -10,7 +10,7 @@ test('registers from login and signs the new account in', async () => {
   await user.type(screen.getByLabelText('Password', { exact: true }), 'password123')
   await user.type(screen.getByLabelText('Konfirmasi password'), 'password123')
   await user.click(screen.getByRole('button', { name: 'Daftar' }))
-  expect(await screen.findByRole('heading', { name: 'Ringkasan' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Transaksi' })).toBeInTheDocument()
 })
 
 test('rejects mismatched passwords on the register page', async () => {

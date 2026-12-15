@@ -41,7 +41,7 @@ export function QuickAndroid() {
   const english = i18n.language === 'en'
   const open = useEffectEvent((action: Shortcut) => {
     const editor = /^\/transactions\/(new|.+\/edit)$/.test(location.pathname)
-    if ((editor || location.pathname === '/more/import') && !window.confirm(t('quick.replace'))) return
+    if (location.pathname === '/more/import' && !window.confirm(t('quick.replace'))) return
     navigate('/transactions/new', { replace: editor, state: { action } })
   })
   useEffect(() => {

@@ -104,7 +104,7 @@ function CashFlowDetail({ metric, data, range, result }: {
       <h2 className="text-lg font-bold tracking-tight">{t(income ? 'summary.incomeHistory' : 'summary.expenseHistory')}</h2>
       {transactions.length ? <ul className="divide-y rounded-2xl border bg-card">
         {transactions.slice(0, 5).map(item => <li key={item.id}>
-          <Link to={`/transactions/${encodeURIComponent(item.linkedTransferId ?? item.id)}/edit`} className="flex min-h-14 flex-wrap items-center gap-2.5 px-3.5 py-2.5 hover:bg-muted/60">
+          <Link state={{ from: true }} to={`/transactions/${encodeURIComponent(item.linkedTransferId ?? item.id)}/edit`} className="flex min-h-14 flex-wrap items-center gap-2.5 px-3.5 py-2.5 hover:bg-muted/60">
             <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${appearance.card} ${appearance.tone}`}>
               <Icon size={16} aria-hidden="true" />
             </span>
@@ -128,7 +128,7 @@ export function SummaryDetailPage() {
   const [search] = useSearchParams()
   const today = useLocalToday()
   const { data, failed, retry } = useTransactionData()
-  if (metric !== 'balance' && metric !== 'income' && metric !== 'expense') return <Navigate to="/" replace />
+  if (metric !== 'balance' && metric !== 'income' && metric !== 'expense') return <Navigate to="/summary" replace />
 
   const { month, mode } = summaryPeriod(search, today)
   const range = calendarRange(month, mode)
@@ -138,11 +138,11 @@ export function SummaryDetailPage() {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   })
   const dates = formatter.formatRange(new Date(`${range.start}T00:00:00Z`), new Date(`${range.end}T00:00:00Z`))
-  const action = metric === 'balance' ? '/more/wallets' :
+  const action = metric === 'balance' ? '/wallets' :
     `/transactions?${new URLSearchParams({ type: metric, [mode]: mode === 'year' ? month.slice(0, 4) : month })}`
   const Icon = metricAppearance[metric].icon
   return <section className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-2xl flex-col gap-4 px-5 pb-5 md:min-h-[calc(100dvh-3rem)]">
-    <Link to={`/?${summaryPeriodQuery(month, mode)}`} className="inline-flex min-h-11 self-start items-center gap-2 rounded-lg text-sm text-muted-foreground hover:text-foreground">
+    <Link to={`/summary?${summaryPeriodQuery(month, mode)}`} className="inline-flex min-h-11 self-start items-center gap-2 rounded-lg text-sm text-muted-foreground hover:text-foreground">
       <ArrowLeft size={16} aria-hidden="true" />{t('page.summary')}
     </Link>
     <header className="flex items-start justify-between gap-3">

@@ -31,7 +31,8 @@ test('an encrypted PDF needs a successful unlock, account selection, and review 
     ])
   renderApp('/more/import', { store })
   await user.click(await screen.findByText('Mutasi bank'))
-  await user.selectOptions(await screen.findByLabelText('Pilih dompet'), 'ocbc')
+  await user.click(await screen.findByLabelText('Pilih dompet'))
+  await user.click(screen.getByRole('button', { name: 'OCBC' }))
   await user.upload(
     screen.getByLabelText('Mutasi bank'),
     new File(['fake'], 'test.pdf', { type: 'application/pdf' }),

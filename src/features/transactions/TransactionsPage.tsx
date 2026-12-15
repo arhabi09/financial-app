@@ -1,5 +1,10 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronDown, CloudOff, List, Plus, Scale, Search, Tag } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useTransactionSession } from './transactionSession'
+import { TransactionActions } from './TransactionActions'
+import { EntryPicker } from '@/features/manage/EntryPicker'
+import { walletBalances } from '@/features/manage/walletBalance'
+import { useLocalToday } from '@/lib/useLocalToday'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronDown, CloudOff, List, Scale, Search, Tag } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -80,7 +85,7 @@ function RejectedChanges({ data }: { data: TransactionData }) {
           </p>
           <div className="flex flex-wrap gap-2">
             {(item || existing) && <Button asChild size="sm" variant="outline" className="min-h-11">
-              <Link to={to} state={{ recovery }}>{t('transactions.reopen')}</Link>
+              <Link to={to} state={{ recovery, from: '/transactions' }}>{t('transactions.reopen')}</Link>
             </Button>}
             <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => store.transactions.dismissRejected(recovery.id)}>
               {t('manage.dismiss')}
@@ -96,12 +101,49 @@ function TransactionList({ data }: { data: TransactionData }) {
   const { t, i18n } = useTranslation()
   const location = useLocation()
   const defaults = listDefaults(location.search, location.state?.month)
-  const [imported,setImported] = useState<Set<string>|null>(()=>location.state?.importIds ? new Set<string>(location.state.importIds) : null)
-  const [period, setPeriod] = useState(imported ? '' : defaults.period)
-  const [type, setType] = useState<string>(defaults.type)
-  const [wallet, setWallet] = useState('')
-  const [category, setCategory] = useState('')
-  const [search, setSearch] = useState('')
+  const { history } = useTransactionSession()
+  const [snapshot] = useState(() => history.get(location.key))
+  const [imported, setImported] = useState<Set<string> | null>(() => snapshot ? snapshot.imported :
+    location.state?.importIds ? new Set(location.state.importIds) : null)
+  const [period, setPeriod] = useState(snapshot?.period ?? (imported ? '' : defaults.period))
+  const [type, setType] = useState<string>(snapshot?.type ?? defaults.type)
+  const [wallet, setWallet] = useState(snapshot?.wallet ?? '')
+  const [category, setCategory] = useState(snapshot?.category ?? '')
+  const [search, setSearch] = useState(snapshot?.search ?? '')
+  const today = useLocalToday()
+  const balances = useMemo(() => walletBalances(data.items, today), [data.items, today])
+  const [showSaved, setShowSaved] = useState(() => Date.now() - location.state?.savedAt < 4500)
+  useEffect(() => {
+    if (!showSaved) return
+    const timer = window.setTimeout(() => setShowSaved(false), Math.max(0, location.state.savedAt + 4500 - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [showSaved, location.state])
+
+  useLayoutEffect(() => {
+    const root = document.scrollingElement ?? document.documentElement
+    root.scrollTop = snapshot?.scroll ?? 0
+    return () => { root.scrollTop = 0 }
+  }, [snapshot])
+  useLayoutEffect(() => {
+    const root = document.scrollingElement ?? document.documentElement
+    const key = location.key
+    function remember() {
+      history.set(key, { scroll: root.scrollTop, search, wallet, category, type, period, imported })
+      if (history.size > 20) history.delete(history.keys().next().value!)
+    }
+    remember()
+    window.addEventListener('scroll', remember, { passive: true })
+    return () => window.removeEventListener('scroll', remember)
+  }, [history, location.key, search, wallet, category, type, period, imported])
+
+  function reset() {
+    setSearch('')
+    setWallet('')
+    setType('')
+    setCategory('')
+    setPeriod(today.slice(0, 7))
+    setImported(null)
+  }
   const query = search.trim().toLocaleLowerCase(i18n.language)
   const filtered = data.items.filter(item =>
     (!imported || imported.has(item.id)) &&
@@ -130,7 +172,7 @@ function TransactionList({ data }: { data: TransactionData }) {
       {t('import.saved',{count:imported.size})}
       <Button variant="ghost" onClick={()=>setImported(null)}>{t('bank.all')}</Button>
     </div>}
-    {saved && <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3">
+    {showSaved && saved && <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3">
       <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-income-soft text-income-ink">
         <Check size={20} aria-hidden="true" />
       </span>
@@ -142,7 +184,7 @@ function TransactionList({ data }: { data: TransactionData }) {
         {data.pendingIds.has(saved.id) && <p className="text-xs text-muted-foreground">{t('transactions.pending')}</p>}
       </div>
       <p className={`font-semibold tabular-nums ${appearance[saved.type].color}`}>{appearance[saved.type].sign}{formatRupiah(saved.amount)}</p>
-      <Link className="text-sm font-semibold text-primary-ink underline" to={`/transactions/${encodeURIComponent(saved.id)}/edit`}>{t('quick.edit')}</Link>
+      <Link className="text-sm font-semibold text-primary-ink underline" state={{ from: '/transactions' }} to={`/transactions/${encodeURIComponent(saved.id)}/edit`}>{t('quick.edit')}</Link>
     </div>}
     <RejectedChanges data={data} />
     <DueList data={data} />
@@ -172,14 +214,8 @@ function TransactionList({ data }: { data: TransactionData }) {
             }}>{t('transactions.allMonths')}</button>
           </div>
         </details>
-        <div className="relative min-w-0 max-w-full">
-          <Label htmlFor="tx-wallet-filter" className="sr-only">{t('manage.title.wallets')}</Label>
-          <select id="tx-wallet-filter" className={filterSelectClass} value={wallet} onChange={event => setWallet(event.target.value)}>
-            <option value="">{t('manage.title.wallets')}</option>
-            {data.wallets.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-          </select>
-          <ChevronDown size={12} className={filterChevronClass} aria-hidden="true" />
-        </div>
+        <EntryPicker compact label={t('manage.title.wallets')} hint={t('manage.title.wallets')} resetLabel={t('ux.allWallets')}
+          wallets={data.wallets} balances={balances} value={wallet} onChange={setWallet} />
         <div className="relative min-w-0 max-w-full">
           <Label htmlFor="tx-type-filter" className="sr-only">{t('manage.type')}</Label>
           <select id="tx-type-filter" className={filterSelectClass} value={type} onChange={event => setType(event.target.value)}>
@@ -188,24 +224,17 @@ function TransactionList({ data }: { data: TransactionData }) {
           </select>
           <ChevronDown size={12} className={filterChevronClass} aria-hidden="true" />
         </div>
-        <div className="relative min-w-0 max-w-full">
-          <Label htmlFor="tx-category-filter" className="sr-only">{t('manage.title.categories')}</Label>
-          <select id="tx-category-filter" className={filterSelectClass} value={category} onChange={event => setCategory(event.target.value)}>
-            <option value="">{t('manage.title.categories')}</option>
-            {data.categories.map(option => <option key={option.id} value={option.id}>{getCategoryName(option, t)}</option>)}
-          </select>
-          <ChevronDown size={12} className={filterChevronClass} aria-hidden="true" />
-        </div>
+        <EntryPicker compact label={t('manage.title.categories')} hint={t('manage.title.categories')} resetLabel={t('ux.allCategories')}
+          categories={data.categories} value={category} onChange={setCategory} />
       </div>
+      {(search || wallet || category || type || period !== today.slice(0, 7) || imported) &&
+        <button type="button" className="min-h-11 text-sm font-semibold text-primary-ink" onClick={reset}>{t('ux.reset')}</button>}
     </div>
     {!filtered.length && <div className="flex flex-col items-center px-4 py-10 text-center">
       <span className="mb-4 grid size-[4.5rem] place-items-center rounded-2xl bg-lavender-soft text-lavender-ink">
         <List size={22} aria-hidden="true" />
       </span>
       <h2 className="text-xl font-bold tracking-tight">{t(data.items.length ? 'transactions.empty' : 'transactions.emptyTitle')}</h2>
-      {!data.items.length && <Button asChild className="mt-5 h-12 rounded-2xl px-6">
-        <Link to="/transactions/new">{t('page.addTransaction')} <Plus size={16} aria-hidden="true" /></Link>
-      </Button>}
     </div>}
     {groupByDate(filtered).map(([date, items]) => {
       const incoming = items.reduce((sum, item) => sum + (!item.balanceAdjustment && item.type === 'income' ? BigInt(item.amount) : 0n), 0n)
@@ -232,9 +261,9 @@ function TransactionList({ data }: { data: TransactionData }) {
             const label = item.linkedTransferId ? t('category.adminFee')
               : entryCategory ? getCategoryName(entryCategory, t) : typeName
             const pending = data.pendingIds.has(item.id)
-            return <li key={item.id}>
-              <Link to={`/transactions/${encodeURIComponent(item.linkedTransferId ?? item.id)}/edit`}
-                className="flex min-h-14 flex-wrap items-center gap-2.5 px-3 py-2.5 outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+            return <TransactionActions key={item.id} item={item} data={data}>
+              <Link state={{ from: '/transactions' }} to={`/transactions/${encodeURIComponent(item.linkedTransferId ?? item.id)}/edit`}
+                className="flex min-h-14 min-w-0 flex-1 flex-wrap items-center gap-2.5 px-3 py-2.5 outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
                 <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tile}`}><Icon size={18} aria-hidden="true" /></span>
                 <div className="min-w-0 flex-1 basis-24">
                   <p className="wrap-break-word text-sm font-bold">{item.balanceAdjustment ? label : item.note || label}</p>
@@ -249,7 +278,7 @@ function TransactionList({ data }: { data: TransactionData }) {
                   {sign}{formatRupiah(item.amount)}
                 </span>
               </Link>
-            </li>
+            </TransactionActions>
           })}
         </ul>
       </section>

@@ -1,4 +1,28 @@
 {
+  "ux": {
+    "blockDelete": "Deleting this transaction would make a balance negative.",
+    "discard": "Discard unsaved changes?",
+    "walletSearch": "Search wallets",
+    "categorySearch": "Search categories",
+    "close": "Close",
+    "noResults": "No results",
+    "deleted": "Transaction deleted",
+    "undo": "Undo",
+    "undoFailed": "Could not restore the transaction. Check balances or changes to your data.",
+    "projected": "Projected closing balance on the transaction date",
+    "twoWallets": "Transfers need two different wallets. Add a wallet using the selector below.",
+    "reset": "Reset filters",
+    "allWallets": "All wallets",
+    "allCategories": "All categories",
+    "duplicate": "Duplicate",
+    "actions": "Transaction actions",
+    "back": "Back",
+    "done": "Done",
+    "saving": "Saving…",
+    "thousand": "k",
+    "linkFailed": "Schedule saved but not linked to the transaction. Check your schedules.",
+    "partial": "Transaction saved, but the schedule could not be updated. Check recurring transactions."
+  },
   "quick": {
     "type": "Type a transaction",
     "speak": "Speak",
@@ -100,7 +124,6 @@
   },
   "nav": {
     "label": "Main navigation",
-    "addShort": "Add",
     "summary": "Summary",
     "transactions": "Transactions",
     "add": "Add transaction",
@@ -120,7 +143,6 @@
     "finance": "Finances",
     "data": "Data",
     "appearance": "Appearance",
-    "walletHint": "View and reconcile balances",
     "categoryHint": "Manage transaction labels",
     "familyHint": "Track money together",
     "importHint": "OCBC PDFs, CSV/XLSX statements and Famfina reports",
@@ -193,6 +215,7 @@
     "cancel": "Cancel"
   },
   "manage": {
+    "missing": "Entry not found.",
     "description": {
       "wallets": "See your balances and choose a wallet to reconcile.",
       "categories": "Organize transactions into income and expense categories."
