@@ -114,6 +114,7 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
   const action = useLocation().state?.action
   const fresh = !initial && !savingsDeposit
   const [compact, setCompact] = useState(fresh && (action==='income' || action==='expense'))
+  const [showDate, setShowDate] = useState(false)
   const [showNote, setShowNote] = useState(false)
   const [type, setType] = useState<TransactionType>(initial?.type ?? (savingsDeposit ? 'transfer' : action === 'income' ? 'income' : 'expense'))
   const [amount, setAmount] = useState(initial ? formatRupiahInput(initial.amount) : '')
@@ -240,7 +241,9 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
     {sourceWallets.length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm">
       {t('transactions.noWallet')} <Link to="/more/wallets" className="font-semibold underline">{t('manage.title.wallets')}</Link>
     </p>}
-    {fresh && !compact && <NaturalInput data={data} apply={draft=>{
+    {fresh && <NaturalInput data={data} title={compact ? t(`transactions.types.${type}`) : undefined} apply={draft=>{
+      if (draft.type === 'transfer') setCompact(false)
+      if (draft.note) setShowNote(true)
       setType(draft.type)
       setAmount(formatRupiahInput(draft.amount))
       setCategoryId(draft.categoryId ?? '')
@@ -270,7 +273,7 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
       {t('recurring.confirming', { name: ruleName(due.rule, data.wallets, data.categories, t) })}
     </p>}
     <form onSubmit={submit} className={cn('flex min-w-0 flex-col', compact ? 'gap-2' : 'flex-1 gap-4')}>
-      {compact ? <h2 className="text-xl font-bold">{t(`transactions.types.${type}`)}</h2> : <fieldset>
+      {!compact && <fieldset>
         <legend className="sr-only">{t('manage.type')}</legend>
         <div className="grid grid-cols-3 gap-1 rounded-[0.875rem] bg-muted p-1">
           {transactionTypes.map(option => <button key={option} type="button" aria-pressed={type === option}
@@ -279,7 +282,7 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
         </div>
       </fieldset>}
 
-      <div className={cn('space-y-2', rupiahFieldClass, largeAmountClass, invalidAmount
+      <div className={cn('space-y-2', rupiahFieldClass, largeAmountClass, compact && '[&_label]:sr-only [&_input]:text-3xl', invalidAmount
         ? '[&_label+div]:border-destructive [&_label+div]:bg-destructive/12'
         : '[&_label+div]:border-primary-ink/40 [&_label+div]:bg-primary-soft')}>
         <RupiahInput label={t('transactions.amount')} value={amount} autoFocus={fresh && action!=='scan'} large onChange={value => {
@@ -351,17 +354,22 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
           <RupiahInput label={t('transactions.fee')} value={fee} onChange={setFee} />
         </div>
       </>}
-      <div className={cn("min-w-0 space-y-1.5",compact && "[&_label]:sr-only")}>
+      {(!compact || showDate) && <div className="min-w-0 space-y-1.5">
         <Label htmlFor="tx-date" className={labelClass}>{t('transactions.date')}</Label>
         <div className="relative">
           <CalendarDays className={fieldIconClass} aria-hidden="true" />
           <Input id="tx-date" type="date" min="0001-01-01" max="9999-12-31" required value={date} className={fieldClass}
             onChange={event => setDate(event.target.value)} />
         </div>
-      </div>
-      {compact && <div className="flex justify-between text-sm font-semibold text-primary-ink">
-        {!showNote && <button type="button" className="min-h-11" onClick={()=>setShowNote(true)}>{t('quick.note')}</button>}
-        <button type="button" className="min-h-11" onClick={()=>setCompact(false)}>{t('quick.details')}</button>
+      </div>}
+      {compact && <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
+        {!showDate && <button type="button" className="inline-flex min-h-11 items-center gap-1" onClick={()=>setShowDate(true)}>
+          <CalendarDays size={15} aria-hidden="true" />{date===localToday() ? t('quick.today') : formatDate(date,i18n.language==='en'?'en':'id','short')}
+        </button>}
+        {!showNote && <button type="button" className="inline-flex min-h-11 items-center gap-1" onClick={()=>setShowNote(true)}>
+          <NotebookPen size={15} aria-hidden="true" />{t('transactions.note')}
+        </button>}
+        <button type="button" className="ml-auto min-h-11 font-semibold text-primary-ink" onClick={()=>setCompact(false)}>{t('quick.details')}</button>
       </div>}
       {(!compact || showNote) && <div className="space-y-1.5">
         <Label htmlFor="tx-note" className={labelClass}>{t('transactions.note')}</Label>
@@ -386,7 +394,7 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
       {error && !invalidAmount && <ValidationMessage>{error}</ValidationMessage>}
       <div className={cn("flex flex-col gap-2", !compact && "mt-auto pt-3")}>
         <Button type="submit" disabled={saving || !sourceWallets.length} className="h-[3.25rem] w-full rounded-[1rem] font-semibold">
-          {t(saving ? 'transactions.saving' : 'transactions.save')} <Check size={17} aria-hidden="true" />
+          {t(saving ? 'transactions.saving' : compact ? 'quick.save' : 'transactions.save')} {!compact && <Check size={17} aria-hidden="true" />}
         </Button>
         {item && <DeleteTransactionButton transfer={item.type === 'transfer'} saving={saving}
           onDelete={() => void commit(removeTransaction(item.id, data.items))} />}

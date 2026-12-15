@@ -6,10 +6,11 @@ Aplikasi pencatatan keuangan pribadi yang mobile first: pemasukan, pengeluaran, 
 > Detail fitur ada di [PRD](docs/superpowers/specs/2026-11-13-famfina-clone-design.md).
 > Status rilis dan langkah deploy ada di [Handoff Kantong](docs/HANDOFF.md). Untuk scan Gemini di Android, lihat [cara build APK uji](docs/HANDOFF.md#build-apk-uji-dengan-gemini).
 
-## Pencatatan transaksi di Kantong 1.14
+## Pencatatan transaksi di Kantong 1.15
 
-- **Quick Add di Android** — pasang widget Kantong atau tekan lama ikon aplikasi. Pilih Pengeluaran, Pemasukan, atau Scan. Formulir ringkas mengingat dompet dan kategori terakhir per jenis transaksi. Gunakan Detail lengkap untuk melanjutkan di editor. Total hari ini hanya muncul di widget lebar jika pengguna menonaktifkan Sembunyikan nominal di widget pada menu Lainnya.
-- **Ketik transaksi** — dari Tambah transaksi, coba `makan siang 25rb pake gopay` atau `transfer BCA ke DANA 200rb admin 2.500`. Pilih Isi formulir, periksa draf, lalu simpan. Bicara menggunakan pengenalan lokal di Android 12 ke atas jika perangkat mendukung bahasa Indonesia. Pengguna tetap dapat mengetik jika izin mikrofon ditolak.
+- **Quick Add di Android** — di widget Kantong, pilih Keluar, Masuk, atau Scan. Kalau menekan lama ikon aplikasi, pilih Pengeluaran, Pemasukan, atau Scan. Di Quick Add, isi nominal langsung atau pilih Ketik atau Bicara. Formulir ringkas mengingat dompet dan kategori terakhir per jenis transaksi. Gunakan Detail lengkap untuk melanjutkan di editor. Total hari ini hanya muncul di widget lebar jika pengguna menonaktifkan Sembunyikan nominal di widget pada menu Lainnya.
+- **Ketik transaksi** — dari Tambah transaksi, coba `makan siang 25rb pake gopay` atau `transfer BCA ke DANA 200rb admin 2.500`. Pilih Isi formulir, periksa draf, lalu simpan.
+- **Dikte di Android** — tekan **Bicara** dan tunggu **Bicara sekarang**. Periksa transkrip sebelum mengisi formulir. Pengenalan lokal memerlukan Android 12 ke atas dan dukungan bahasa Indonesia. Jika izin mikrofon ditolak, buka pengaturan aplikasi dari pesan yang muncul. Jika dikte lokal gagal, pengguna bisa mengetik atau memilih **Dikte Android**. Layanan dikte Android dapat mengirim audio ke penyedia suara melalui internet. Kantong hanya membuka layanan itu setelah pengguna memilihnya.
 - **Lainnya → Impor transaksi → Mutasi bank** — pilih dompet pribadi dan satu file CSV atau XLSX hingga 2 MB. Pilih lembar, periksa kolom, format tanggal dan nominal, lalu tinjau kecocokan dan perubahan saldo. Debit mengurangi saldo dan kredit menambah saldo. Mengubah catatan lama menjadi transfer menghapus kategorinya. Tunggu sinkronisasi selesai sebelum menyimpan hingga 499 catatan per impor, termasuk biaya. Gunakan rentang lebih pendek untuk file besar.
 
 File mutasi dibaca di perangkat. Nomor rekening panjang dalam deskripsi disamarkan. Jalur Rekap Famfina tetap tersedia.

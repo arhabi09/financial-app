@@ -19,6 +19,8 @@ const data = { wallets, categories: buildDefaultCategories(), items: [] }
 test.each([
   ['makan siang 25rb pake gopay', 25000, 'GoPay', 'food'],
   ['makan siang dua puluh lima ribu pakai GoPay', 25000, 'GoPay', 'food'],
+  ['Makan siang, Rp. 25.000 pakai Go Pay.', 25000, 'GoPay', 'food'],
+  ['Bensin seratus ribu pakai B C A.', 100000, 'BCA', 'transport'],
   ['bensin 100k bca', 100000, 'BCA', 'transport'],
   ['gaji 8jt mandiri', 8000000, 'Mandiri', 'salary'],
   ['gaji 1,5 juta mandiri', 1500000, 'Mandiri', 'salary'],
