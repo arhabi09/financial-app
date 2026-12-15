@@ -1,5 +1,5 @@
 import {
-  ChevronRight, FileSpreadsheet, Globe, LogOut, Monitor, Moon, Repeat, Sun, Tags, UserRound, Users, Wallet,
+  ChevronRight, FileSpreadsheet, Globe, LogOut, Monitor, Moon, Repeat, Sun, Tags, UserRound, Users,
   type LucideIcon,
 } from 'lucide-react'
 import { Capacitor } from '@capacitor/core'
@@ -42,7 +42,6 @@ const THEME_OPTIONS: Array<{ value: Theme; labelKey: string; icon: LucideIcon }>
 ]
 
 const FINANCE_LINKS = [
-  ['/more/wallets', 'manage.title.wallets', 'settings.walletHint', Wallet, 'bg-primary-soft text-primary-ink'],
   ['/more/categories', 'manage.title.categories', 'settings.categoryHint', Tags, 'bg-expense-soft text-expense-ink'],
   ['/more/recurring', 'recurring.title', 'recurring.hint', Repeat, 'bg-income-soft text-income-ink'],
   ['/family', 'family.title', 'settings.familyHint', Users, 'bg-lavender-soft text-lavender-ink'],

@@ -136,9 +136,9 @@ export function GoalPage({ mode }: { mode: 'new' | 'edit' | 'detail' }) {
     </Link>
     <h1 className="wrap-anywhere text-3xl font-bold tracking-tight">{title}</h1>
     {!data || !goals || failed ? <TransactionLoadState failed={failed} retry={retry} /> :
-      mode === 'new' ? <GoalEditor wallets={availableWallets} today={today} /> :
+      mode === 'new' ? <GoalEditor balances={walletBalances(data.items, today)} wallets={availableWallets} today={today} /> :
         !goal ? <p role="status">{t('goals.missing')}</p> :
-          mode === 'edit' && !goal.completedAt ? <GoalEditor key={goal.generation} goal={goal} wallets={[]} today={today} /> : <>
+          mode === 'edit' && !goal.completedAt ? <GoalEditor key={goal.generation} goal={goal} balances={new Map()} wallets={[]} today={today} /> : <>
             {progress && wallet ? <>
               <div className="space-y-4 rounded-2xl border bg-card p-4">
                 <GoalMeter goal={goal} progress={progress} />
@@ -170,7 +170,7 @@ export function GoalPage({ mode }: { mode: 'new' | 'edit' | 'detail' }) {
                     const incoming = delta > 0n
                     const Icon = incoming ? ArrowDownLeft : ArrowUpRight
                     return <li key={item.id}>
-                      <Link to={`/transactions/${encodeURIComponent(item.id)}/edit`}
+                      <Link state={{ from: true }} to={`/transactions/${encodeURIComponent(item.id)}/edit`}
                         className="flex min-h-12 items-center gap-3 py-2 text-sm">
                         <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                         <span className="min-w-0 flex-1">

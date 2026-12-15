@@ -1,3 +1,5 @@
+import { useDraftGuard } from '@/app/useDraftGuard'
+import { EntryPicker } from '@/features/manage/EntryPicker'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
@@ -12,10 +14,9 @@ import { entryIcons } from '@/lib/entryIcons'
 import { formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
-const selectClass = 'h-11 w-full rounded-xl border bg-card px-3 text-base'
 const defaultIcon = 'wallet'
 
-export function GoalEditor({ goal, wallets, today }: { goal?: SavingsGoal; wallets: Wallet[]; today: string }) {
+export function GoalEditor({ goal, wallets, today, balances }: { balances: Map<string, bigint>; goal?: SavingsGoal; wallets: Wallet[]; today: string }) {
   const { t } = useTranslation()
   const store = useStore()
   const navigate = useNavigate()
@@ -28,6 +29,7 @@ export function GoalEditor({ goal, wallets, today }: { goal?: SavingsGoal; walle
   const [walletName, setWalletName] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const release = useDraftGuard([name, amount, icon, deadline, walletId, walletName])
   const earliestDeadline = goal?.startDate ?? today
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -48,6 +50,7 @@ export function GoalEditor({ goal, wallets, today }: { goal?: SavingsGoal; walle
         if (icon !== original.icon) patch.icon = icon
         if ((deadline || undefined) !== original.deadline) patch.deadline = deadline || undefined
         if (Object.keys(patch).length) await store.goals.update(original, patch)
+        release()
         navigate(`/goals/${encodeURIComponent(goal.id)}`, { replace: true })
       } else {
         const id = walletId || crypto.randomUUID()
@@ -58,6 +61,7 @@ export function GoalEditor({ goal, wallets, today }: { goal?: SavingsGoal; walle
         await store.goals.create({ id, walletId: id, generation: crypto.randomUUID(), name: name.trim(), amount: target, icon,
           startDate: today, ...(deadline && { deadline }),
         }, wallet)
+        release()
         navigate(`/goals/${encodeURIComponent(id)}`, { replace: true })
       }
     } catch {
@@ -78,13 +82,8 @@ export function GoalEditor({ goal, wallets, today }: { goal?: SavingsGoal; walle
         onChange={event => setDeadline(event.target.value)} />
     </div>
     {!goal && <>
-      <div className="space-y-2">
-        <Label htmlFor="goal-wallet">{t('goals.wallet')}</Label>
-        <select id="goal-wallet" className={selectClass} value={walletId} onChange={event => setWalletId(event.target.value)}>
-          <option value="">{t('goals.newWallet')}</option>
-          {wallets.map(wallet => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
-        </select>
-      </div>
+      <EntryPicker label={t('goals.wallet')} hint={t('goals.newWallet')} resetLabel={t('goals.newWallet')}
+        wallets={wallets} balances={balances} value={walletId} onChange={setWalletId} />
       {!walletId && <div className="space-y-2">
         <Label htmlFor="goal-wallet-name">{t('goals.walletName')}</Label>
         <Input id="goal-wallet-name" className="h-11" maxLength={80} value={walletName}

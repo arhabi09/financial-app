@@ -1,16 +1,16 @@
-import { ArrowLeft, Check, ChevronDown, Info, Pencil, Tag } from 'lucide-react'
+import { useDraftGuard } from '@/app/useDraftGuard'
+import { ArrowLeft, Check, Info, Pencil } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getCategoryName } from '@/data/categoryName'
+import { EntryPicker } from '@/features/manage/EntryPicker'
 import { useStore } from '@/data/StoreProvider'
 import type { Budget, BudgetPeriod, Category } from '@/data/types'
 import { RupiahInput } from '@/components/ui/rupiah-input'
 import { formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { localToday } from '@/lib/date'
-import { entryIcons } from '@/lib/entryIcons'
 
 const cycles = ['monthly', 'weekly', 'custom'] as const
 const fieldClass = 'h-12 rounded-xl border-border bg-card px-3 shadow-none dark:bg-card'
@@ -40,13 +40,11 @@ export function BudgetEditor({ budget, categories, done }: {
   const [categoryIds, setCategoryIds] = useState(budget?.categoryIds ?? [])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const release = useDraftGuard([name, amount, period, monthDay, weekDay, startDate, endDate, categoryIds])
   const busy = useRef(false)
   const expenseCategories = categories.filter(category =>
     category.type === 'expense' && (!category.archived || budget?.categoryIds.includes(category.id)),
   )
-  const selectedCategoryNames = expenseCategories
-    .filter(category => categoryIds.includes(category.id))
-    .map(category => getCategoryName(category, t))
   const weekdayFormatter = new Intl.DateTimeFormat(i18n.language, { weekday: 'long', timeZone: 'UTC' })
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -77,6 +75,7 @@ export function BudgetEditor({ budget, categories, done }: {
       if (!original) {
         const created = newBudget(fields)
         await store.budgets.create(created)
+        release()
         done(created)
         return
       }
@@ -91,6 +90,7 @@ export function BudgetEditor({ budget, categories, done }: {
         Object.assign(patch, { period, startDay, startDate, endDate })
       }
       if (Object.keys(patch).length) await store.budgets.update(original.id, patch)
+      release()
       done()
     } catch {
       setError(t('manage.writeFailed'))
@@ -111,32 +111,11 @@ export function BudgetEditor({ budget, categories, done }: {
       <Label htmlFor="budget-name">{t('manage.name')}</Label>
       <Input id="budget-name" autoFocus className={fieldClass} maxLength={80} value={name} onChange={event => setName(event.target.value)} />
     </div>
-    <fieldset>
-      <legend className="mb-2 text-sm font-semibold">{t('budget.categories')}</legend>
-      {expenseCategories.length ? <details className="group rounded-xl border bg-card">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
-          <Tag className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="min-w-0 flex-1 wrap-anywhere">
-            {selectedCategoryNames.join(', ') || t('budget.chooseCategories')}
-          </span>
-          <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
-        </summary>
-        <div className="grid grid-cols-2 gap-2 border-t p-2">
-          {expenseCategories.map(category => {
-            const Icon = entryIcons[category.icon as keyof typeof entryIcons] ?? Tag
-            return <label key={category.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm font-medium has-checked:bg-primary-soft has-checked:text-primary-ink hover:bg-muted">
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1 wrap-anywhere">{getCategoryName(category, t)}</span>
-              <input type="checkbox" className="size-4 shrink-0 accent-primary focus-visible:outline-2" checked={categoryIds.includes(category.id)}
-                onChange={event => {
-                  const checked = event.target.checked
-                  setCategoryIds(previous => checked ? [...previous, category.id] : previous.filter(id => id !== category.id))
-                }} />
-            </label>
-          })}
-        </div>
-      </details> : <p className="text-sm text-muted-foreground">{t('budget.noCategories')}</p>}
-    </fieldset>
+    <EntryPicker label={t('budget.categories')} hint={t('budget.chooseCategories')} categories={expenseCategories}
+      value="" categoryType="expense" checkedIds={categoryIds} allowCreate onChange={id => {
+        setCategoryIds(previous => previous.includes(id) ? previous.filter(key => key !== id) : [...previous, id])
+        setError('')
+      }} />
     <div className={`grid gap-3 ${period === 'custom' ? 'sm:grid-cols-2' : 'grid-cols-2'}`}>
       <div className="space-y-2">
         <Label htmlFor="budget-period">{t('budget.period')}</Label>

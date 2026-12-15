@@ -67,7 +67,7 @@ export function FamilyTransactionForm({ id, sources, repository }: { id: string;
 
   function options(exclude = '') {
     return <>
-      <option value="">{t('family.selectSource')}</option>
+      <option value="" disabled hidden>{t('family.selectSource')}</option>
       {sources.filter(source => source.id !== exclude).map(source =>
         <option key={source.id} value={source.id}>{source.name} · {formatRupiah(source.balance)}</option>)}
     </>

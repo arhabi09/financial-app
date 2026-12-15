@@ -14,10 +14,10 @@ test('signed-out user is redirected to /login', async () => {
   expect(router.state.location.pathname).toBe('/login')
 })
 
-test('successful sign-in goes to summary', async () => {
+test('successful sign-in goes to transactions', async () => {
   renderApp('/login', { user: null })
   await fillAndSubmit()
-  expect(await screen.findByRole('heading', { level: 1, name: 'Ringkasan' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Transaksi' })).toBeInTheDocument()
 })
 
 test('wrong password shows message', async () => {
@@ -57,8 +57,8 @@ test('forgot password sends reset email', async () => {
   expect(auth.resetRequests).toEqual(['owner@example.com'])
 })
 
-test('signed-in user visiting /login goes to /', async () => {
+test('signed-in user visiting /login goes to /transactions', async () => {
   const { router } = renderApp('/login')
-  expect(await screen.findByRole('heading', { level: 1, name: 'Ringkasan' })).toBeInTheDocument()
-  expect(router.state.location.pathname).toBe('/')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Transaksi' })).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/transactions')
 })

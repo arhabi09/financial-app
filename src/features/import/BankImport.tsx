@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { EntryPicker } from '@/features/manage/EntryPicker'
+import { walletBalances } from '@/features/manage/walletBalance'
+import { useLocalToday } from '@/lib/useLocalToday'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useStore } from '@/data/StoreProvider'
-import { getCategoryName } from '@/data/categoryName'
 import type { TransactionData } from '@/features/transactions/useTransactionData'
 import { StatementError, type Statement } from './ocbcStatement'
 import { formatRupiah } from '@/lib/money'
@@ -28,6 +30,8 @@ type Book = Awaited<ReturnType<typeof readBankFile>>
 
 export function BankImport({ data, busy }: { data: TransactionData; busy(value: boolean): void }) {
   const { t } = useTranslation()
+  const today = useLocalToday()
+  const balances = useMemo(() => walletBalances(data.items, today), [data.items, today])
   const [wallet, setWallet] = useState('')
   const [pdf, setPdf] = useState<{ hash: string; statements: Statement[] }>()
   const [locked, setLocked] = useState<File>()
@@ -89,6 +93,7 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
     setSheet(values)
     chooseHeader(values, detectHeader(values))
   }
+  const requiredColumns = ['date', 'amount', 'credit', 'debit']
   const keys = fields.filter((f) => (amountMode ? f !== 'debit' && f !== 'credit' : f !== 'amount'))
   const assigned = keys.map((k) => mapping[k]).filter((n) => n >= 0)
   const mapped =
@@ -109,24 +114,8 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
   return (
     <fieldset disabled={reading} className={panel}>
       <p>{t('bank.info')}</p>
-      <select
-        className={select}
-        aria-label={t('transactions.chooseWallet')}
-        value={wallet}
-        onChange={(e) => setWallet(e.target.value)}
-      >
-        <option value="">{t('transactions.chooseWallet')}</option>
-        {wallets.map((w) => (
-          <option key={w.id} value={w.id}>
-            {w.name}
-          </option>
-        ))}
-      </select>
-      {!wallets.length && (
-        <Link to="/more/wallets" className="underline">
-          {t('manage.title.wallets')}
-        </Link>
-      )}
+      <EntryPicker label={t('transactions.chooseWallet')} hint={t('transactions.chooseWallet')} hideLabel allowCreate
+        wallets={wallets} balances={balances} value={wallet} onChange={setWallet} />
       <Input
         type="file"
         aria-label={t('bank.title')}
@@ -185,7 +174,7 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
               value={account}
               onChange={(e) => setAccount(Number(e.target.value))}
             >
-              <option value="-1">{t('ocbc.choose')}</option>
+              <option value="-1" disabled hidden>{t('ocbc.choose')}</option>
               {pdf.statements.map((a, i) => (
                 <option key={i} value={i}>
                   #{i + 1} · ••••{a.suffix} · {t('import.sourceRows', { count: a.entries.length })}
@@ -244,7 +233,7 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
           value={tab}
           onChange={(e) => void read(() => load(book, e.target.value))}
         >
-          <option value="">{t('bank.sheet')}</option>
+          <option value="" disabled hidden>{t('bank.sheet')}</option>
           {book.names.map((name) => (
             <option key={name}>{name}</option>
           ))}
@@ -294,13 +283,13 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
           <div className="grid grid-cols-2 gap-3">
             {keys.map((key: Column) => (
               <label key={key} className="min-w-0">
-                {t('bank.' + key)} {['date', 'amount', 'credit', 'debit'].includes(key) ? '*' : ''}
+                {t('bank.' + key)} {requiredColumns.includes(key) ? '*' : ''}
                 <select
                   className={select}
                   value={mapping[key]}
                   onChange={(e) => setMapping({ ...mapping, [key]: Number(e.target.value) })}
                 >
-                  <option value="-1">—</option>
+                  <option value="-1" disabled={requiredColumns.includes(key)} hidden={requiredColumns.includes(key)}>—</option>
                   {sheet[header].map((cell, index) => (
                     <option key={index} value={index}>
                       {index + 1} · {String(cell ?? '')}
@@ -379,6 +368,8 @@ function Review({
   busy(v: boolean): void
 }) {
   const { t } = useTranslation()
+  const today = useLocalToday()
+  const balances = useMemo(() => walletBalances(data.items, today), [data.items, today])
   const navigate = useNavigate()
   const store = useStore()
   const [pending, setPending] = useState(true)
@@ -475,7 +466,7 @@ function Review({
                         value={r.action}
                         onChange={(e) => change({ action: e.target.value })}
                       >
-                        <option value="">{t('bank.action')}</option>
+                        <option value="" disabled hidden>{t('bank.action')}</option>
                         {r.value && r.date ? (
                           <>
                             {r.candidates.map((x) => (
@@ -500,41 +491,16 @@ function Review({
                       </select>
                       {r.action.startsWith('pair:') && <p className="font-semibold">{t('bank.convert')}</p>}
                       {r.action === 'add' && (
-                        <select
-                          className={select}
-                          aria-label={t('transactions.chooseCategory')}
-                          value={r.category}
-                          onChange={(e) => change({ category: e.target.value })}
-                        >
-                          <option value="">{t('transactions.chooseCategory')}</option>
-                          {data.categories
-                            .filter((c) => !c.archived && c.type === r.type)
-                            .map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {getCategoryName(c, t)}
-                              </option>
-                            ))}
-                        </select>
+                        <EntryPicker label={t('transactions.chooseCategory')} hint={t('transactions.chooseCategory')} hideLabel
+                          categories={data.categories.filter(c => !c.archived && c.type === r.type)}
+                          allowCreate categoryType={r.value > 0 ? 'income' : 'expense'}
+                          value={r.category} onChange={category => change({ category })} />
                       )}
                       {r.action === 'transfer' && (
                         <>
-                          <select
-                            className={select}
-                            aria-label={t('transactions.chooseWallet')}
-                            value={r.other}
-                            onChange={(e) => change({ other: e.target.value })}
-                          >
-                            <option value="">
-                              {t(r.value > 0 ? 'transactions.source' : 'transactions.target')}
-                            </option>
-                            {data.wallets
-                              .filter((w) => !w.archived && w.id !== wallet)
-                              .map((w) => (
-                                <option key={w.id} value={w.id}>
-                                  {w.name}
-                                </option>
-                              ))}
-                          </select>
+                          <EntryPicker label={t('transactions.chooseWallet')} hint={t(r.value > 0 ? 'transactions.source' : 'transactions.target')} hideLabel
+                            wallets={data.wallets.filter(w => !w.archived && w.id !== wallet)} balances={balances} allowCreate
+                            value={r.other} onChange={other => change({ other })} />
                           <label className="block">
                             {t(r.value < 0 ? 'bank.included' : 'bank.extra')}
                             <Input
@@ -577,7 +543,7 @@ function Review({
         {plan.difference !== undefined && (
           <p>
             {plan.end} · {t('bank.diff')} {formatRupiah(plan.difference)}{' '}
-            <Link className="underline" to={'/more/wallets/' + encodeURIComponent(wallet) + '/reconcile'}>
+            <Link className="underline" to={'/wallets/' + encodeURIComponent(wallet) + '/reconcile'}>
               {t('bank.reconcile')}
             </Link>
           </p>

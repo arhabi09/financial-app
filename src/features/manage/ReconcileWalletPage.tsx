@@ -1,3 +1,4 @@
+import { useDraftGuard } from '@/app/useDraftGuard'
 import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleCheck, Info } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,7 +19,7 @@ import { EntryGlyph } from './EntryGlyph'
 import { walletBalances } from './walletBalance'
 
 const maxRupiah = BigInt(Number.MAX_SAFE_INTEGER)
-const walletPath = '/more/wallets'
+const walletPath = '/wallets'
 const backClass = 'inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground'
 const titleClass = 'text-[1.875rem] leading-tight font-bold tracking-tight focus:outline-none'
 const actionClass = 'min-h-[3.25rem] w-full rounded-xl font-semibold'
@@ -56,6 +57,7 @@ function ReconciliationForm({ wallet, data }: { wallet: Wallet; data: Transactio
   const [saved, setSaved] = useState<{ actual: number; previous: bigint; difference: bigint; date: string } | null>(null)
   const busy = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const release = useDraftGuard([input, note])
   const editingBalance = useRef(false)
 
   useEffect(() => store.subscribePending(setPending), [store])
@@ -101,6 +103,7 @@ function ReconciliationForm({ wallet, data }: { wallet: Wallet; data: Transactio
     setError('')
     try {
       await store.reconcileWallet(review.revision, review.opening, newAdjustment(adjustment))
+      release()
       setSaved({ actual, previous: balance, difference, date: today })
     } catch (failure) {
       if (failure instanceof Error && failure.message === 'reconcile-stale') {

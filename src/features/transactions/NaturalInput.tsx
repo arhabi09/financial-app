@@ -19,15 +19,21 @@ const messages: Record<string, string> = {
 export function NaturalInput({
   data,
   apply,
+  onTextChange,
   title,
 }: {
   data: TransactionData
   apply(draft: ReturnType<typeof parseNatural>): void
+  onTextChange?(value: string): void
   title?: string
 }) {
   const { t } = useTranslation()
   const android = Capacitor.getPlatform() === 'android'
-  const [text, setText] = useState('')
+  const [text, updateText] = useState('')
+  function setText(value: string) {
+    updateText(value)
+    onTextChange?.(value)
+  }
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState('')
   const [failure, setFailure] = useState('')

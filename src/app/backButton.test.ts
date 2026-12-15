@@ -12,6 +12,10 @@ vi.mock('@capacitor/app', () => ({ App: { addListener: vi.fn(), exitApp: vi.fn()
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: vi.fn(() => false) } }))
 
 test('root route exits the app', () => expect(decideBack('/', true)).toBe('exit'))
+test('transactions is home but filtered history can go back', () => {
+  expect(decideBack('/transactions', true)).toBe('exit')
+  expect(decideBack('/transactions?type=income', true)).toBe('back')
+})
 test('inner route with history goes back', () => expect(decideBack('/budgets', true)).toBe('back'))
 test('inner route without history exits', () => expect(decideBack('/budgets', false)).toBe('exit'))
 

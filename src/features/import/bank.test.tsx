@@ -109,7 +109,8 @@ test('requires review and explicit confirmation before appending a CSV', async (
   const user = userEvent.setup()
   renderApp('/more/import', { store })
   await user.click(await screen.findByText('Mutasi bank'))
-  await user.selectOptions(await screen.findByLabelText('Pilih dompet'), 'BCA')
+  await user.click(await screen.findByLabelText('Pilih dompet'))
+  await user.click(screen.getByRole('button', { name: 'BCA' }))
   await user.upload(
     screen.getByLabelText('Mutasi bank'),
     new File(['Tanggal;Deskripsi;Nominal\n11/02/2026;Kopi;-25000'], 'test.csv'),

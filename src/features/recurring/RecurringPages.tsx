@@ -1,5 +1,8 @@
+import { useDraftGuard } from '@/app/useDraftGuard'
+import { EntryPicker } from '@/features/manage/EntryPicker'
+import { walletBalances } from '@/features/manage/walletBalance'
 import { ArrowLeft, CalendarClock, ChevronRight, CircleAlert, Pause, Play, Plus, Repeat } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
@@ -10,7 +13,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RupiahInput } from '@/components/ui/rupiah-input'
-import { getCategoryName } from '@/data/categoryName'
 import { useStore } from '@/data/StoreProvider'
 import type { RecurringFrequency, RecurringMode, RecurringRule, Transaction, TransactionType } from '@/data/types'
 import { formatDate, localToday } from '@/lib/date'
@@ -177,6 +179,11 @@ function RuleEditor({ data, rule, source, savingsDeposit }: { data: TransactionD
   const [maxCount, setMaxCount] = useState(rule?.maxCount ? String(rule.maxCount) : '12')
   const [error, setError] = useState('')
 
+  const today = useLocalToday()
+  const balances = useMemo(() => walletBalances(data.items, today), [data.items, today])
+  const lock = useRef(false)
+  const [saving, setSaving] = useState(false)
+  const release = useDraftGuard([type, amount, walletId, toWalletId, categoryId, note, startDate, schedule, end, endDate, maxCount])
   const wallets = data.wallets.filter(wallet => !wallet.archived || wallet.id === template?.walletId || wallet.id === template?.toWalletId)
   const categories = data.categories.filter(category => category.type === type && (!category.archived || category.id === template?.categoryId))
 
@@ -202,18 +209,34 @@ function RuleEditor({ data, rule, source, savingsDeposit }: { data: TransactionD
       maxCount: end === 'count' ? count : undefined,
       updatedAt: now,
     }
-    if (fields.remindDaysBefore !== undefined) void requestReminderPermission()
-    if (rule) await store.recurring.update(rule.id, fields)
-    else {
-      const created = Object.fromEntries(Object.entries({
-        ...fields, id: crypto.randomUUID(), paused: false, createdAt: now,
-        // A rule made from a saved transaction already has its first occurrence.
-        generatedCount: source ? 1 : 0, checkedThrough: source ? source.date : undefined,
-      }).filter(([, entry]) => entry !== undefined)) as unknown as RecurringRule
-      await store.recurring.create(created)
-      if (source && !source.recurringId) {
-        await store.transactions.commit(data.revision, { put: [{ ...source, recurringId: created.id, updatedAt: now }], remove: [] })
+    if (lock.current) return
+    lock.current = true
+    setSaving(true)
+    setError('')
+    try {
+      if (fields.remindDaysBefore !== undefined) void requestReminderPermission()
+      if (rule) await store.recurring.update(rule.id, fields)
+      else {
+        const created = Object.fromEntries(Object.entries({
+          ...fields, id: crypto.randomUUID(), paused: false, createdAt: now,
+          // A rule made from a saved transaction already has its first occurrence.
+          generatedCount: source ? 1 : 0, checkedThrough: source ? source.date : undefined,
+        }).filter(([, entry]) => entry !== undefined)) as unknown as RecurringRule
+        await store.recurring.create(created)
+        if (source && !source.recurringId) {
+          try {
+            await store.transactions.commit(data.revision, { put: [{ ...source, recurringId: created.id, updatedAt: now }], remove: [] })
+          } catch {
+            window.alert(t('ux.linkFailed'))
+          }
+        }
       }
+      release()
+    } catch {
+      setError(t('manage.writeFailed'))
+      lock.current = false
+      setSaving(false)
+      return
     }
     navigate(savingsDeposit ? savingsGoalPath(savingsDeposit) : '/more/recurring', { replace: true })
   }
@@ -228,41 +251,34 @@ function RuleEditor({ data, rule, source, savingsDeposit }: { data: TransactionD
     })
     for (const id of dues) await store.recurringDue.remove(id)
     await store.recurring.remove(rule.id)
+    release()
     navigate('/more/recurring', { replace: true })
   }
 
-  return <form onSubmit={event => void submit(event)} className="flex flex-col gap-4">
+  return <form onChange={() => setError('')} onSubmit={event => void submit(event)} className="flex flex-col gap-4">
     <fieldset>
       <legend className="sr-only">{t('manage.type')}</legend>
       <div className="grid grid-cols-3 gap-1 rounded-[0.875rem] bg-muted p-1">
         {transactionTypes.map(option => <button key={option} type="button" aria-pressed={type === option}
           className="min-h-11 rounded-xl px-1 text-xs font-semibold text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary-ink focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
-          onClick={() => { setType(option); setCategoryId('') }}>{t(`transactions.types.${option}`)}</button>)}
+          onClick={() => { if (type !== option) { setType(option); setCategoryId(''); setError('') } }}>{t(`transactions.types.${option}`)}</button>)}
       </div>
     </fieldset>
     <div className={rupiahClass}><RupiahInput label={t('transactions.amount')} value={amount} onChange={setAmount} /></div>
-    {type !== 'transfer' && <div className="space-y-1.5">
-      <Label htmlFor="rec-category" className="font-semibold">{t('manage.title.categories')}</Label>
-      <select id="rec-category" className={selectClass} value={categoryId} onChange={event => setCategoryId(event.target.value)}>
-        <option value="">{t('transactions.chooseCategory')}</option>
-        {categories.map(category => <option key={category.id} value={category.id}>{getCategoryName(category, t)}</option>)}
-      </select>
-    </div>}
-    <div className="space-y-1.5">
-      <Label htmlFor="rec-wallet" className="font-semibold">{t(type === 'income' ? 'transactions.target' : 'transactions.source')}</Label>
-      <select id="rec-wallet" className={selectClass} value={walletId} onChange={event => setWalletId(event.target.value)}>
-        <option value="">{t('transactions.chooseWallet')}</option>
-        {wallets.filter(wallet => !(type === 'transfer' && savingsDeposit && wallet.id === toWalletId))
-          .map(wallet => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
-      </select>
-    </div>
-    {type === 'transfer' && <div className="space-y-1.5">
-      <Label htmlFor="rec-target" className="font-semibold">{t('transactions.target')}</Label>
-      <select id="rec-target" className={selectClass} value={toWalletId} onChange={event => setToWalletId(event.target.value)}>
-        <option value="">{t('transactions.chooseTarget')}</option>
-        {wallets.filter(wallet => wallet.id !== walletId).map(wallet => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
-      </select>
-    </div>}
+    {type !== 'transfer' && <EntryPicker label={t('manage.title.categories')} hint={t('transactions.chooseCategory')}
+      categories={categories} categoryType={type} allowCreate value={categoryId}
+      onChange={id => { setCategoryId(id); setError('') }} />}
+    {type === 'transfer' && wallets.length < 2 && <p className="rounded-xl bg-primary-soft p-3 text-sm">{t('ux.twoWallets')}</p>}
+    <EntryPicker label={t(type === 'income' ? 'transactions.target' : 'transactions.source')} hint={t('transactions.chooseWallet')}
+      wallets={wallets.filter(wallet => !(type === 'transfer' && savingsDeposit && wallet.id === toWalletId))}
+      balances={balances} allowCreate value={walletId} onChange={id => {
+        setWalletId(id)
+        if (id === toWalletId) setToWalletId('')
+        setError('')
+      }} />
+    {type === 'transfer' && <EntryPicker label={t('transactions.target')} hint={t('transactions.chooseTarget')}
+      wallets={wallets.filter(wallet => wallet.id !== walletId)} balances={balances} allowCreate value={toWalletId}
+      onChange={id => { setToWalletId(id); setError('') }} />}
     <div className="space-y-1.5">
       <Label htmlFor="rec-note" className="font-semibold">{t('transactions.note')}</Label>
       <Input id="rec-note" value={note} maxLength={500} className="h-12 rounded-xl" placeholder={t('recurring.notePlaceholder')}
@@ -288,12 +304,12 @@ function RuleEditor({ data, rule, source, savingsDeposit }: { data: TransactionD
     {error && <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-destructive/12 px-3.5 py-3 text-sm text-destructive">
       <CircleAlert size={18} className="mt-0.5 shrink-0" aria-hidden="true" />{error}
     </p>}
-    <Button type="submit" className="h-[3.25rem] rounded-[1rem] font-semibold" disabled={!wallets.length}>
-      <CalendarClock size={17} aria-hidden="true" />{t('recurring.save')}
+    <Button type="submit" className="h-[3.25rem] rounded-[1rem] font-semibold" disabled={saving || !wallets.length || (type === 'transfer' && wallets.length < 2)}>
+      <CalendarClock size={17} aria-hidden="true" />{t(saving ? 'ux.saving' : 'recurring.save')}
     </Button>
     {rule && <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="outline" className="h-11 text-destructive">{t('recurring.delete')}</Button>
+        <Button type="button" disabled={saving} variant="outline" className="h-11 text-destructive">{t('recurring.delete')}</Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

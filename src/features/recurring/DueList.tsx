@@ -75,7 +75,7 @@ export function DueList({ data }: { data: TransactionData }) {
           {snoozing === due.id ? <Snooze due={due} onDone={() => setSnoozing('')} /> :
             <div className="flex w-full flex-wrap gap-2">
               <Button asChild size="sm" className="h-11 flex-1">
-                <Link to="/transactions/new" state={{ due }} aria-label={t('recurring.confirmNamed', { name })}>{t('recurring.confirm')}</Link>
+                <Link to="/transactions/new" state={{ due, from: '/transactions' }} aria-label={t('recurring.confirmNamed', { name })}>{t('recurring.confirm')}</Link>
               </Button>
               <Button type="button" size="sm" variant="outline" className="h-11" aria-label={t('recurring.snoozeNamed', { name })}
                 onClick={() => setSnoozing(due.id)}>{t('recurring.snooze')}</Button>

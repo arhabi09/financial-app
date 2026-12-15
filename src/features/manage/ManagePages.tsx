@@ -1,7 +1,9 @@
 import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Info, Pencil, Plus, Scale, Wallet as WalletIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useMatch, useParams } from 'react-router'
+import { useDraftGuard } from '@/app/useDraftGuard'
+import { useEditorNavigation } from '@/app/useEditorNavigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -63,9 +65,11 @@ interface EditorProps {
   lockType?: boolean
   onSave(draft: Draft, opening: number, original: Draft): Promise<void>
   onClose(): void
+  closeAfterSave?: boolean
+  onDirty?(dirty: boolean): void
 }
 
-function EntryEditor({ kind, item, displayName, opening, defaultType, lockType, onSave, onClose }: EditorProps) {
+function EntryEditor({ kind, item, displayName, opening, defaultType, lockType, onSave, onClose, onDirty, closeAfterSave = true }: EditorProps) {
   const { t } = useTranslation()
   const wallets = kind === 'wallets'
   const types = wallets ? walletTypes : categoryTypes
@@ -79,10 +83,15 @@ function EntryEditor({ kind, item, displayName, opening, defaultType, lockType, 
   const [draft, setDraft] = useState(original)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const set = (key: keyof Draft, value: string) => setDraft(previous => ({ ...previous, [key]: value }))
+  useEffect(() => { onDirty?.(JSON.stringify(original) !== JSON.stringify(draft)) }, [draft, original, onDirty])
+  function set(key: keyof Draft, value: string) {
+    setDraft(previous => ({ ...previous, [key]: value }))
+    setError('')
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    event.stopPropagation()
     if (saving) return
     const name = draft.name.trim()
     if (!name) return setError(t('manage.invalidName'))
@@ -97,7 +106,7 @@ function EntryEditor({ kind, item, displayName, opening, defaultType, lockType, 
     setError('')
     try {
       await onSave({ ...draft, name }, amount, original)
-      onClose()
+      if (closeAfterSave) onClose()
     } catch {
       setError(t('manage.writeFailed'))
       setSaving(false)
@@ -106,7 +115,6 @@ function EntryEditor({ kind, item, displayName, opening, defaultType, lockType, 
 
   return (
     <form onSubmit={submit} className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
-      <h2 className="text-lg font-semibold">{t(`manage.${item ? 'edit' : 'add'}.${kind}`)}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="entry-name">{t('manage.name')}</Label>
@@ -117,7 +125,7 @@ function EntryEditor({ kind, item, displayName, opening, defaultType, lockType, 
           <select id="entry-type" className={selectClass} value={draft.type} disabled={lockType || (!wallets && !!item)} onChange={event => set('type', event.target.value)}>
             {types.map(type => <option key={type} value={type}>{t(`manage.types.${type}`)}</option>)}
           </select>
-          {lockType && <p className="text-xs text-muted-foreground">{t('goals.walletTypeLocked')}</p>}
+          {wallets && lockType && <p className="text-xs text-muted-foreground">{t('goals.walletTypeLocked')}</p>}
         </div>
         {wallets && <RupiahInput label={t('manage.opening')} value={draft.opening} onChange={value => set('opening', value)} />}
         <fieldset className="space-y-2 sm:col-span-2">
@@ -140,11 +148,38 @@ function EntryEditor({ kind, item, displayName, opening, defaultType, lockType, 
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving} className="h-11 rounded-xl">{t('manage.save')}</Button>
-        <Button type="button" variant="outline" disabled={saving} className="h-11 rounded-xl" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={saving} className="h-12 flex-1 rounded-xl">{t('manage.save')}</Button>
+        <Button type="button" variant="outline" disabled={saving} className="h-12 flex-1 rounded-xl" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </form>
   )
+}
+
+function RoutedEditor(props: EditorProps) {
+  const [dirty, setDirty] = useState(false)
+  const release = useDraftGuard(dirty)
+  return <EntryEditor {...props} onDirty={setDirty} onSave={async (...args) => {
+    await props.onSave(...args)
+    release()
+  }} />
+}
+
+export function CreateEntry({ categoryType, created, cancel, onDirty }: {
+  categoryType?: CategoryType
+  created(id: string): void
+  cancel(): void
+  onDirty(dirty: boolean): void
+}) {
+  const store = useStore()
+  return <EntryEditor kind={categoryType ? 'categories' : 'wallets'} displayName=""
+    defaultType={categoryType ?? 'expense'} lockType={Boolean(categoryType)}
+    closeAfterSave={false} onClose={cancel} onDirty={onDirty}
+    onSave={async ({ name, type, icon, color }, initialBalance) => {
+      const entry = { ...newEntry(), name, icon, color }
+      if (categoryType) await store.categories.create({ ...entry, type: categoryType })
+      else await store.wallets.create({ ...entry, type: type as WalletType, initialBalance })
+      created(entry.id)
+    }} />
 }
 
 interface ManageProps<T extends Entry> {
@@ -162,12 +197,17 @@ interface ManageProps<T extends Entry> {
 function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready = true, linkedGoals, retryRelated, save }: ManageProps<T>) {
   const { t, i18n } = useTranslation()
   const { items, failed, retry } = useCollection(repo)
-  const [editing, setEditing] = useState<string | null>(null)
+  const parent = kind === 'wallets' ? '/wallets' : '/more/categories'
+  const { id } = useParams()
+  const creating = Boolean(useMatch(parent + '/new'))
+  const editing = creating || id !== undefined
+  const { open, close } = useEditorNavigation(parent, editing)
+
   const [writeError, setWriteError] = useState(false)
   const [categoryType, setCategoryType] = useState<CategoryType>('expense')
   const [selectedId, setSelectedId] = useState<string>()
   const wallets = kind === 'wallets'
-  const item = items?.find(entry => entry.id === editing)
+  const item = items?.find(entry => entry.id === id)
 
   async function changeArchive(entry: T) {
     setWriteError(false)
@@ -183,7 +223,7 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
   const visibleEntries = wallets ? active : active.filter(entry => entry.type === categoryType)
   const archived = sorted?.filter(entry => entry.archived) ?? []
   const selected = wallets ? active.find(entry => entry.id === selectedId) ?? active[0] : undefined
-  const disabled = failed || !ready || editing !== null
+  const disabled = failed || !ready
   const reconcileAvailable = selected && !disabled
 
   function renderList(entries: T[]) {
@@ -216,11 +256,11 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
             <div className="ml-auto flex shrink-0 items-center">
               <Button type="button" variant="ghost" aria-label={t('manage.editNamed', { name: entryName })}
                 title={t('manage.editAction')} size="icon" disabled={disabled} className="size-11 rounded-xl text-muted-foreground"
-                onClick={() => setEditing(entry.id)}>
+                onClick={() => open(parent + '/' + encodeURIComponent(entry.id) + '/edit')}>
                 <Pencil aria-hidden="true" />
               </Button>
               <Button type="button" variant="ghost" aria-label={t(`manage.${archiveAction}Named`, { name: entryName })}
-                title={t(lockArchive ? 'goals.walletArchiveLocked' : `manage.${archiveAction}`)} size="icon" disabled={failed || editing !== null || lockArchive}
+                title={t(lockArchive ? 'goals.walletArchiveLocked' : `manage.${archiveAction}`)} size="icon" disabled={failed || lockArchive}
                 className="size-11 rounded-xl text-muted-foreground" onClick={() => void changeArchive(entry)}>
                 <ArchiveIcon aria-hidden="true" />
               </Button>
@@ -228,11 +268,11 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
           </> : <>
             <button type="button" aria-label={t('manage.editNamed', { name: entryName })} disabled={disabled}
               className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl py-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-              onClick={() => setEditing(entry.id)}>
+              onClick={() => open(parent + '/' + encodeURIComponent(entry.id) + '/edit')}>
               {summary}<ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
             <Button type="button" variant="ghost" size="icon" aria-label={t(`manage.${archiveAction}Named`, { name: entryName })}
-              title={t(`manage.${archiveAction}`)} disabled={failed || editing !== null} className="size-11 rounded-xl text-muted-foreground"
+              title={t(`manage.${archiveAction}`)} disabled={failed} className="size-11 rounded-xl text-muted-foreground"
               onClick={() => void changeArchive(entry)}><ArchiveIcon aria-hidden="true" /></Button>
           </>}
         </li>
@@ -240,39 +280,51 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
     </ul>
   }
 
+  const failure = (failed || retryRelated) && <div className="space-y-2">
+    <p role="alert" className="text-sm text-destructive">{t('manage.readFailed')}</p>
+    <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => {
+      if (failed) retry()
+      retryRelated?.()
+    }}>{t('common.retry')}</Button>
+  </div>
+
+  if (editing) return (
+    <section className="mx-auto max-w-xl space-y-4 px-5 py-4">
+      <button type="button" onClick={close} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft size={18} aria-hidden="true" />{t(`manage.title.${kind}`)}
+      </button>
+      <h1 className="text-3xl font-bold tracking-tight">{t(`manage.${creating ? 'add' : 'edit'}.${kind}`)}</h1>
+      {failure || (items === null || !ready ? <p role="status">{t('manage.loading')}</p> :
+        creating || item ? <RoutedEditor
+          key={id ? 'edit-' + id : 'new'}
+          kind={kind}
+          item={item}
+          defaultType={categoryType}
+          lockType={item?.type === 'savings' && (linkedGoals === null || linkedGoals?.some(goal => goal.walletId === item.id))}
+          displayName={item ? name(item) : ''}
+          opening={item ? opening?.(item) : undefined}
+          onClose={close}
+          onSave={(draft, amount, original) => {
+            setWriteError(false)
+            return save(item, draft, amount, original).then(() => {
+              if (!wallets && !item) setCategoryType(draft.type as CategoryType)
+            })
+          }}
+        /> : <p role="status">{t('manage.missing')}</p>)}
+    </section>
+  )
+
   return (
     <section className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-xl flex-col gap-4 px-5 py-4 md:min-h-[min(46rem,calc(100dvh-4rem))]">
-      <div><Link to="/more" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+      {!wallets && <div><Link to="/more" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft size={18} aria-hidden="true" />{t('page.more')}
-      </Link></div>
+      </Link></div>}
       <header className="space-y-1">
         <h1 className="text-[1.875rem] leading-tight font-bold tracking-tight">{t(`manage.title.${kind}`)}</h1>
         <p className="text-sm text-muted-foreground">{t(`manage.description.${kind}`)}</p>
       </header>
       {writeError && <p role="alert" className="text-sm text-destructive">{t('manage.writeFailed')}</p>}
-      {editing !== null && (editing === 'new' || item) && <EntryEditor
-        key={editing}
-        kind={kind}
-        item={item}
-        defaultType={categoryType}
-        lockType={item?.type === 'savings' && (linkedGoals === null || linkedGoals?.some(goal => goal.walletId === item.id))}
-        displayName={item ? name(item) : ''}
-        opening={item ? opening?.(item) : undefined}
-        onClose={() => setEditing(null)}
-        onSave={(draft, amount, original) => {
-          setWriteError(false)
-          return save(item, draft, amount, original).then(() => {
-            if (!wallets && !item) setCategoryType(draft.type as CategoryType)
-          })
-        }}
-      />}
-      {(failed || retryRelated) && <div className="space-y-2">
-        <p role="alert" className="text-sm text-destructive">{t('manage.readFailed')}</p>
-        <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => {
-          if (failed) retry()
-          retryRelated?.()
-        }}>{t('common.retry')}</Button>
-      </div>}
+      {failure}
       {items === null || !ready ? !failed && !retryRelated && <p role="status" className="text-muted-foreground">{t('manage.loading')}</p> : <>
         {wallets && active.length > 0 && <div className="kantong-balance rounded-2xl p-5">
           <div className="flex items-center gap-2 text-sm font-medium"><WalletIcon size={17} aria-hidden="true" />{t(archived.length ? 'manage.activeWalletTotal' : 'manage.walletTotal')}</div>
@@ -281,7 +333,7 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
         </div>}
         {!wallets && <div role="group" aria-label={t('manage.type')} className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
           {categoryTypes.map(type => <button key={type} type="button" aria-pressed={categoryType === type}
-            disabled={editing !== null} onClick={() => setCategoryType(type)}
+            onClick={() => setCategoryType(type)}
             className="min-h-11 rounded-lg px-2 text-sm font-semibold text-muted-foreground outline-ring focus-visible:outline-2 aria-pressed:bg-card aria-pressed:text-primary-ink">
             {t(`manage.types.${type}`)}
           </button>)}
@@ -304,16 +356,16 @@ function ManagePage<T extends Entry>({ kind, repo, name, balance, opening, ready
         <h2 className="text-lg font-bold tracking-tight">{t('manage.archived')}</h2>
         {renderList(archived)}
       </section>}
-      {editing === null && <div className="sticky bottom-[env(safe-area-inset-bottom)] z-10 mt-auto space-y-2 bg-background pt-2 pb-3 md:static md:pb-0">
+      <div className={wallets ? "space-y-2 py-2" : "sticky bottom-[env(safe-area-inset-bottom)] z-10 mt-auto space-y-2 bg-background pt-2 pb-3 md:static md:pb-0"}>
         <Button type="button" variant={reconcileAvailable ? 'outline' : 'default'} className={actionClass}
-          disabled={!items || disabled} onClick={() => setEditing('new')}>
+          disabled={!items || disabled} onClick={() => open(parent + '/new')}>
           {t(`manage.add.${kind}`)}<Plus aria-hidden="true" />
         </Button>
         {reconcileAvailable && <Button asChild className={actionClass}>
-          <Link to={`/more/wallets/${encodeURIComponent(selected.id)}/reconcile`}
+          <Link to={`/wallets/${encodeURIComponent(selected.id)}/reconcile`}
             aria-label={t('reconcile.named', { name: name(selected) })}>{t('reconcile.action')}<Scale aria-hidden="true" /></Link>
         </Button>}
-      </div>}
+      </div>
     </section>
   )
 }

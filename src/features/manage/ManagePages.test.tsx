@@ -57,7 +57,7 @@ test('wallet balance includes transfers and expenses and rejects a reduction of 
     remove: [],
   })
   const user = userEvent.setup()
-  renderApp('/more/wallets', { store })
+  renderApp('/wallets', { store })
   const row = await screen.findByRole('listitem')
   await waitFor(() => expect(within(row).getByText('Rp 90.000')).toBeInTheDocument())
   await user.click(within(row).getByRole('button', { name: 'Edit Tunai' }))
@@ -72,13 +72,72 @@ test('editing a wallet name preserves another device’s balance change', async 
   const store = createMemoryStore()
   await store.wallets.create({ id: 'cash', name: 'Tunai', type: 'cash', initialBalance: 100000, icon: 'wallet', color: '#222222', archived: false, createdAt: '2026-01-01' })
   const user = userEvent.setup()
-  renderApp('/more/wallets', { store })
+  renderApp('/wallets', { store })
   await user.click(await screen.findByRole('button', { name: 'Edit Tunai' }))
   await act(() => store.wallets.update('cash', { initialBalance: 125000 }))
-  expect(await within(screen.getByRole('listitem')).findByText('Rp 125.000')).toBeInTheDocument()
+  expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Saldo awal')).toHaveValue('100,000')
   await user.clear(screen.getByLabelText('Nama'))
   await user.type(screen.getByLabelText('Nama'), 'Uang tunai')
   await user.click(screen.getByRole('button', { name: 'Simpan' }))
   await screen.findByText('Uang tunai')
   expect(await store.wallets.get('cash')).toMatchObject({ initialBalance: 125000 })
+})
+
+test('adding a category uses a separate page and keeps the income tab on return', async () => {
+  const user = userEvent.setup()
+  const { router } = renderApp('/more/categories')
+  await user.click(await screen.findByRole('button', { name: 'Pemasukan' }))
+  await user.click(screen.getByRole('button', { name: 'Tambah kategori' }))
+  expect(router.state.location.pathname).toBe('/more/categories/new')
+  expect(screen.getByRole('heading', { level: 1, name: 'Tambah kategori' })).toBeInTheDocument()
+  expect(screen.queryByRole('listitem')).toBeNull()
+  expect(screen.getByRole('combobox')).toHaveValue('income')
+  await user.type(screen.getByLabelText('Nama'), 'Royalti')
+  await user.click(screen.getByRole('button', { name: 'Simpan' }))
+  expect(await screen.findByText('Royalti')).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/more/categories')
+})
+
+test('back from the wallet form leaves the list unchanged', async () => {
+  const { router } = renderApp('/wallets')
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Tambah dompet' }))
+  expect(router.state.location.pathname).toBe('/wallets/new')
+  expect(screen.queryByRole('link', { name: 'Tambah transaksi' })).toBeNull()
+  await user.type(screen.getByLabelText('Nama'), 'Draf')
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  await act(() => router.navigate(-1))
+  expect(screen.getByLabelText('Nama')).toHaveValue('Draf')
+  await act(() => router.navigate(-1))
+  expect(confirm).toHaveBeenCalledTimes(2)
+  confirm.mockRestore()
+  expect(router.state.location.pathname).toBe('/wallets')
+  expect(screen.queryByText('Draf')).toBeNull()
+  expect(screen.queryByLabelText('Nama')).toBeNull()
+})
+
+test('a direct edit link to an unknown wallet cannot create a new wallet', async () => {
+  const { router } = renderApp('/wallets/missing/edit')
+  expect(await screen.findByText('Data tidak ditemukan.')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Nama')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Dompet' }))
+  expect(router.state.location.pathname).toBe('/wallets')
+})
+
+test('cancel restores the previous category list position and selection', async () => {
+  const user = userEvent.setup()
+  renderApp('/more/categories')
+  await user.click(await screen.findByRole('button', { name: 'Pemasukan' }))
+  const root = document.scrollingElement ?? document.documentElement
+  try {
+    root.scrollTop = 380
+    await user.click(screen.getByRole('button', { name: 'Tambah kategori' }))
+    expect(root.scrollTop).toBe(0)
+    await user.click(screen.getByRole('button', { name: 'Batal' }))
+    expect(await screen.findByRole('button', { name: 'Pemasukan', pressed: true })).toBeInTheDocument()
+    expect(root.scrollTop).toBe(380)
+  } finally {
+    root.scrollTop = 0
+  }
 })

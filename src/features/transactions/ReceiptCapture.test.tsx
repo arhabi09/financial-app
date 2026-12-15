@@ -41,7 +41,8 @@ test('reviews a gallery scan and saves the edited expense only when confirmed', 
   await user.click(await screen.findByRole('button', { name: 'Belanja' }))
   await user.clear(amount)
   await user.type(amount, '36000')
-  await user.selectOptions(screen.getByLabelText('Dompet asal'), 'cash')
+  await user.click(screen.getByLabelText('Dompet asal'))
+  await user.click(screen.getByRole('button', { name: 'Tunai' }))
   await user.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
   await waitFor(() => expect(seen).toHaveBeenLastCalledWith([expect.objectContaining({
     type: 'expense', amount: 36000, walletId: 'cash', categoryId: 'default-shopping',
