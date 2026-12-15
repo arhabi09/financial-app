@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input'
 import { useStore } from '@/data/StoreProvider'
 import { getCategoryName } from '@/data/categoryName'
 import type { TransactionData } from '@/features/transactions/useTransactionData'
+import { StatementError, type Statement } from './ocbcStatement'
 import { formatRupiah } from '@/lib/money'
 import {
+  digest,
   bankPlan,
   bankRows,
   detectHeader,
@@ -27,6 +29,11 @@ type Book = Awaited<ReturnType<typeof readBankFile>>
 export function BankImport({ data, busy }: { data: TransactionData; busy(value: boolean): void }) {
   const { t } = useTranslation()
   const [wallet, setWallet] = useState('')
+  const [pdf, setPdf] = useState<{ hash: string; statements: Statement[] }>()
+  const [locked, setLocked] = useState<File>()
+  const [account, setAccount] = useState(0)
+  const password = useRef<HTMLInputElement>(null)
+  const statement = pdf?.statements[account]
   const [book, setBook] = useState<Book>()
   const [tab, setTab] = useState('')
   const [sheet, setSheet] = useState<Sheet>([])
@@ -46,13 +53,29 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
     setMapping(columns)
     setAmountMode(columns.amount >= 0 && (columns.credit < 0 || columns.debit < 0))
   }
+  async function openPdf(file: File, secret?: string) {
+    try {
+      const { extractOcbc } = await import('./ocbcPdf')
+      const bytes = await file.arrayBuffer()
+      // The PDF worker takes ownership of the buffer, so hash the original first.
+      const hash = await digest(bytes)
+      const statements = await extractOcbc(bytes, secret)
+      setAccount(statements.length === 1 ? 0 : -1)
+      setPdf({ hash, statements })
+      setLocked(undefined)
+    } catch (e) {
+      const reason = e instanceof StatementError ? e.reason : 'unreadable'
+      setLocked(reason === 'locked' || reason === 'wrong' ? file : undefined)
+      if (reason !== 'locked') setError(t('ocbc.' + reason))
+    }
+  }
   async function read(run: () => Promise<void>) {
     setError('')
     setReading(true)
     try {
       await run()
-    } catch {
-      setError(t('bank.format'))
+    } catch (e) {
+      setError(t(e instanceof StatementError ? 'ocbc.' + e.reason : 'bank.format'))
     } finally {
       setReading(false)
     }
@@ -72,7 +95,17 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
     mapping.date >= 0 &&
     (amountMode ? mapping.amount >= 0 : mapping.credit >= 0 && mapping.debit >= 0) &&
     new Set(assigned).size === assigned.length
-  if (rows) return <Review rows={rows} data={data} wallet={wallet} back={() => setRows(undefined)} busy={busy} />
+  if (rows)
+    return (
+      <Review
+        isPdf={Boolean(pdf)}
+        rows={rows}
+        data={data}
+        wallet={wallet}
+        back={() => setRows(undefined)}
+        busy={busy}
+      />
+    )
   return (
     <fieldset disabled={reading} className={panel}>
       <p>{t('bank.info')}</p>
@@ -97,12 +130,21 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
       <Input
         type="file"
         aria-label={t('bank.title')}
-        accept=".csv,.xlsx"
+        accept=".csv,.xlsx,.pdf,application/pdf"
         onChange={(e) => {
           const file = e.target.files?.[0]
           if (!file) return
+          setError('')
+          setPdf(undefined)
+          setLocked(undefined)
+          if (password.current) password.current.value = ''
           setSheet([])
           setBook(undefined)
+          if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+            if (file.size > 10 * 1024 * 1024) return setError(t('ocbc.limit'))
+            void read(() => openPdf(file))
+            return
+          }
           if (file.size > 2097152) return setError(t('import.errors.size'))
           void read(async () => {
             const next = await readBankFile(file)
@@ -111,6 +153,90 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
           })
         }}
       />
+      {locked && (
+        <form
+          className="space-y-2 rounded-xl bg-muted p-3"
+          autoComplete="off"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const secret = password.current?.value
+            if (!secret || reading) return
+            password.current!.value = ''
+            void read(() => openPdf(locked, secret))
+          }}
+        >
+          <label htmlFor="statement-password" className="font-semibold">
+            {t('ocbc.password')}
+          </label>
+          <Input ref={password} id="statement-password" type="password" required autoComplete="off" autoFocus />
+          <p className="text-xs text-muted-foreground">{t('ocbc.privacy')}</p>
+          <Button type="submit" className="w-full">
+            {t('ocbc.unlock')}
+          </Button>
+        </form>
+      )}
+      {pdf && (
+        <div className="space-y-3">
+          <h2 className="font-semibold">OCBC · IDR</h2>
+          {pdf.statements.length > 1 && (
+            <select
+              aria-label={t('ocbc.choose')}
+              className={select}
+              value={account}
+              onChange={(e) => setAccount(Number(e.target.value))}
+            >
+              <option value="-1">{t('ocbc.choose')}</option>
+              {pdf.statements.map((a, i) => (
+                <option key={i} value={i}>
+                  #{i + 1} · ••••{a.suffix} · {t('import.sourceRows', { count: a.entries.length })}
+                </option>
+              ))}
+            </select>
+          )}
+          {statement && (
+            <>
+              <div className="space-y-1 rounded-xl bg-primary-soft p-3">
+                <p className="font-semibold">{t('ocbc.checked', { count: statement.entries.length })}</p>
+                <p>
+                  {statement.suffix && '••••' + statement.suffix + ' · '}
+                  {statement.entries[0].date} – {statement.entries.at(-1)!.date}
+                </p>
+                <p>
+                  {t('ocbc.opening')} {formatRupiah(statement.opening)}
+                </p>
+                <p>
+                  {t('ocbc.closing')} {formatRupiah(statement.entries.at(-1)!.balance)}
+                </p>
+              </div>
+              <p>{t('ocbc.hint')}</p>
+              <Button
+                className="w-full"
+                disabled={!wallets.some((w) => w.id === wallet)}
+                onClick={() =>
+                  void read(async () => {
+                    const columns = ['date', 'description', 'debit', 'credit', 'balance']
+                    const values = statement.entries.map((r) => [r.date, r.note, r.debit, r.credit, r.balance])
+                    const parsed = await bankRows(
+                      [columns, ...values],
+                      0,
+                      mapColumns(columns),
+                      wallet,
+                      pdf.hash,
+                      'OCBC-' + account,
+                      false,
+                      false,
+                    )
+                    if (parsed.length !== values.length) throw new StatementError('incomplete')
+                    setRows(parsed)
+                  })
+                }
+              >
+                {t('bank.review')}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       {book && book.names.length > 1 && (
         <select
           className={select}
@@ -238,6 +364,7 @@ export function BankImport({ data, busy }: { data: TransactionData; busy(value: 
 }
 
 function Review({
+  isPdf,
   data,
   rows,
   wallet,
@@ -245,6 +372,7 @@ function Review({
   busy,
 }: {
   data: TransactionData
+  isPdf: boolean
   rows: BankRow[]
   wallet: string
   back(): void
@@ -297,7 +425,7 @@ function Review({
           {name(wallet)} · {rows.length}
         </strong>
         <Button variant="outline" onClick={back}>
-          {t('bank.columns')}
+          {t(isPdf ? 'ocbc.back' : 'bank.columns')}
         </Button>
       </div>
       {stale && !saving && <p role="alert">{t('import.errors.stale')}</p>}
