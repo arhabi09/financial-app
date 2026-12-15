@@ -1,10 +1,12 @@
-import { Wallet } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+export function KantongMark({ className }: { className?: string }) {
+  return <img src="/favicon.svg" alt="" width={36} height={36} className={cn('size-9 shrink-0', className)} />
+}
 
 export function KantongBrand() {
   return <span className="inline-flex items-center gap-2 text-xl font-bold tracking-tight">
-    <span className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground">
-      <Wallet size={20} aria-hidden="true" />
-    </span>
+    <KantongMark />
     kantong.
   </span>
 }

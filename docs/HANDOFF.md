@@ -6,14 +6,19 @@ Diperbarui 15 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan
 
 | Bagian | Status saat dicek |
 | --- | --- |
-| Basis rilis | `2abffe1` dari [PR #26](https://github.com/arhabi09/financial-app/pull/26). Branch `fix/android-voice-quick-add` melanjutkan `feature/ocbc-pdf`. Gabungkan #26 lebih dahulu. |
-| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) · bundle 1.15 `index-v2oL0P0C.js`. Hanya Hosting yang berubah. Aturan dan indeks Firestore tetap. |
-| APK pengguna | **1.15**, `versionCode 16`, paket `com.naufal.financialapp`. Lokasi APK di checkout utama adalah `android/app/build/outputs/apk/release/financial-app.apk`. Cadangan 1.14 ada di `financial-app-1.14.apk`. Kode versi berikutnya 17. |
-| Verifikasi 1.15 | 280 tes aplikasi, 41 tes emulator Firestore dan 24 tes Android lulus. Emulator tanpa bahasa Indonesia lokal menampilkan opsi Dikte Android dan membuka dialog berbahasa Indonesia. Uji suara nyata dan e-Statement OCBC asli masih perlu HP fisik. |
+| Basis rilis | `08c46b8` dari [PR #28](https://github.com/arhabi09/financial-app/pull/28) sudah masuk ke `main`. Rilis 1.17 memakai branch `feature/kantong-logo`. |
+| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) · bundle 1.17 `index-CtVjfWK-.js`. Hanya Hosting yang berubah. Aturan dan indeks Firestore tetap. |
+| APK pengguna | **1.17**, `versionCode 18`, paket `com.naufal.financialapp`. Lokasi APK di checkout utama adalah `android/app/build/outputs/apk/release/financial-app.apk`. Cadangan 1.16 ada di `financial-app-1.16.apk`. Kode versi berikutnya 19. |
+| Logo K Pocket | Aset sumber di `docs/brand/`. Web memakai `public/favicon.svg` melalui `KantongBrand.tsx`. Android memakai `drawable/kantong_mark.xml`, lapisan `kantong_foreground.xml` untuk ikon adaptif dan layar pembuka, serta ikon lama untuk API 24–25 di `mipmap-anydpi/` dengan desain K yang sama. |
+| Verifikasi 1.17 | 294 tes aplikasi, 41 tes emulator Firestore dan 24 tes Android lulus. Uji logo di launcher, layar pembuka dan login Android menggunakan emulator. Uji dikte suara nyata dan e-Statement OCBC asli masih memerlukan HP fisik. |
 | Scan ulang dengan Gemini | Tersedia di APK uji Android varian `aiTest`. Uji penyamaran dan panggilan Gemini sudah dicoba di HP fisik sebelum penyederhanaan pratinjau. Rilis keluarga masih memerlukan App Check produksi. |
 | Checkout | Untuk rilis, mulai dari worktree bersih yang berbasis `origin/main`. |
 
 PR #12 diuji dengan foto asli struk Toko Kopi Tuku. Hasilnya **Rp50.000**, **6 Maret 2024**, **Toko Kopi Tuku**, dan kategori **Makanan & Minuman**. OCR browser juga diuji dengan gambar sintetis bukti bayar QRIS, transfer bank, QRIS pending, minimarket, SPBU, dan token listrik. Tiga kasus pembayaran dan transfer diuji lagi lewat galeri emulator Android. Build web, build debug Android, unit test Android, dan 125 tes aplikasi lulus. Verifikasi berikutnya setelah rilis adalah mencoba galeri dan kamera dengan APK bertanda tangan di HP fisik.
+
+APK 1.17 memiliki SHA-256 `34c8b32893c0137ac08bbacb95b632ee13d6b364410424d1f8110b4c55b3baeb`. Sertifikat cocok dengan 1.16 reguler dan APK uji logo. Kedua jalur pembaruan berhasil di emulator. Logo tampil pada layar pembuka dan halaman masuk. HTML, favicon, JavaScript utama, dan CSS di Hosting identik dengan build APK.
+
+APK 1.16 memiliki SHA-256 `994d501768ba3844008319552bbb14bb4a3fdafd24f2406e4748bbc281467d57`. Transaksi menjadi beranda. Navigasi utama mencakup Dompet. Pemilih dompet dan kategori mendukung pencarian. Uji Chrome mencakup konfirmasi draf, posisi daftar, gestur geser, dan batas waktu Urungkan. Tautan lama `/more/wallets` tetap diarahkan ke `/wallets`.
 
 APK 1.15 memiliki SHA-256 `922f67b9256600f66a41eccfe399c4cb7671bac19cdf959fbb685637ff234111`. Sertifikat cocok dan pembaruan langsung dari 1.14 reguler maupun Voice Test berhasil di emulator. Halaman `/`, `/transactions/new` dan `/more/import` menyajikan bundle 1.15. Berkas utama, kedua modul OCBC dan worker PDF.js identik di Hosting dan APK.
 
@@ -29,7 +34,7 @@ SHA-256 file APK 1.12 adalah `23e8da8d9940ffa273ac03c580329f60ab90d3bfdc233e2aee
 | --- | --- |
 | Fondasi | React 19, TypeScript, Vite, Tailwind, Capacitor Android, Firebase Auth dan Firestore. UI Bahasa Indonesia dan Inggris, dengan format Rupiah. |
 | Transaksi pribadi | Pemasukan, pengeluaran, dan transfer antardompet, termasuk biaya admin. Ada dompet, kategori, pencarian, filter, validasi saldo, serta antrean sinkronisasi untuk pencatatan pribadi. |
-| Quick Add dan suara | [Panduan 1.15](../README.md#pencatatan-transaksi-di-kantong-115). Lihat `QuickAndroid.tsx`, `NaturalInput.tsx`, dan `natural.ts` di `src/features/transactions/`. Widget dan pengenalan suara memakai `QuickWidget.java` serta `QuickEntryPlugin.java`. Widget ringkas menampilkan Keluar, Masuk dan Scan. Total hanya tampil di widget lebar jika pengguna mengizinkannya. Quick Add menyediakan Ketik dan Bicara. Tunggu “Bicara sekarang” sebelum berbicara. Jika pengenalan lokal gagal, Dikte Android hanya dibuka atas pilihan pengguna karena layanan sistem bisa mengirim audio melalui internet. |
+| Quick Add dan suara | [Panduan 1.17](../README.md#pencatatan-transaksi-di-kantong-117). Lihat `QuickAndroid.tsx`, `NaturalInput.tsx`, dan `natural.ts` di `src/features/transactions/`. Widget dan pengenalan suara memakai `QuickWidget.java` serta `QuickEntryPlugin.java`. Widget ringkas menampilkan Keluar, Masuk dan Scan. Total hanya tampil di widget lebar jika pengguna mengizinkannya. Quick Add menyediakan Ketik dan Bicara. Tunggu “Bicara sekarang” sebelum berbicara. Jika pengenalan lokal gagal, Dikte Android hanya dibuka atas pilihan pengguna karena layanan sistem bisa mengirim audio melalui internet. |
 | [PDF OCBC](../README.md#impor-e-statement-ocbc-indonesia) | `src/features/import/ocbcPdf.ts` memuat PDF.js dan worker lokal saat PDF dipilih. `ocbcStatement.ts` membaca tabel IDR dan memeriksa saldo per transaksi sebelum meneruskan hasil ke pratinjau impor. Batas PDF 10 MB dan 100 halaman. PDF gambar, pecahan Rupiah dan bank lain belum didukung. |
 | Mutasi bank | `src/features/import/BankImport.tsx` dan `bank.ts` menangani CSV/XLSX, pencocokan, biaya tertaut dan pratinjau saldo. ID berisi hash posisi berkas dan referensi unik per dompet. Penulisan atomik memeriksa revisi dan saldo awal. Uji ulang dengan data sintetis sebelum memakai sampel anonim dari bank. |
 | Anggaran dan Ringkasan | Anggaran mingguan, bulanan, atau tanggal khusus. Ringkasan bulanan dan tahunan dengan detail Saldo Akhir, Pemasukan, dan Pengeluaran. |
@@ -62,7 +67,7 @@ npm ci
 
 ## Deploy web
 
-Untuk 1.15, Hosting dan APK dirilis dari branch yang sama sebelum PR digabung. Cocokkan bundle live dengan hasil build branch tersebut.
+Untuk 1.17, Hosting dan APK dirilis dari branch yang sama sebelum PR digabung. Cocokkan bundle live dengan hasil build branch tersebut.
 
 ```bash
 npm test
