@@ -1,3 +1,4 @@
+import { geminiToken } from './geminiAuth'
 import { Capacitor } from '@capacitor/core'
 import { Camera, ImagePlus, ScanLine } from 'lucide-react'
 import { useEffectEvent, useEffect, useRef, useState, type ChangeEvent } from 'react'
@@ -135,7 +136,9 @@ export function ReceiptCapture({ autoScan, uid, categories, wallets, transaction
   async function sendToAi(previewId: string) {
     if (!preview || reviewId.current !== preview.id) return
     const { id, fields } = preview
-    const { json } = await receiptScanner.analyze({ reviewId: id, previewId, fields })
+    const idToken = await geminiToken()
+    if (reviewId.current !== id) return
+    const { json } = await receiptScanner.analyze({ idToken, reviewId: id, previewId, fields })
     if (reviewId.current !== id) return
 
     const current = draft ?? {}

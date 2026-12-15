@@ -4,6 +4,7 @@ import { renderApp, TEST_USER } from '@/test/renderApp'
 import { readReceiptPrivateWords, saveReceiptPrivateWords } from './receiptPrivacy'
 import { receiptScanner } from './receiptScanner'
 
+vi.mock('./geminiAuth', () => ({ geminiToken: async () => 'test-token' }))
 vi.mock('@capacitor/core', async importOriginal => {
   const original = await importOriginal<typeof import('@capacitor/core')>()
   return { ...original, Capacitor: { ...original.Capacitor, getPlatform: () => 'android' } }
@@ -90,7 +91,7 @@ test('only sends the viewed redacted revision and adds an amount the user can ch
   fireEvent.load(image)
   await user.click(send)
   expect(receiptScanner.analyze).toHaveBeenCalledExactlyOnceWith({
-    reviewId: 'eligible', previewId: 'first', fields: ['amountIdr'],
+    idToken: 'test-token', reviewId: 'eligible', previewId: 'first', fields: ['amountIdr'],
   })
   expect(screen.queryByText('IGNORE THIS')).not.toBeInTheDocument()
   await user.click(await screen.findByRole('button', { name: /Pakai Rp\s?50\.000/ }))

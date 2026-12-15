@@ -199,8 +199,8 @@ test('swipe only reveals actions and duplicate starts an independent unsaved cop
   expect(await screen.findAllByRole('link', { name: /Bus kota/ })).toHaveLength(2)
 })
 
-test('FAB back from a changed draft confirms before returning to the originating tab', async () => {
-  const { user, router } = await setup('/wallets')
+test('FAB back from a changed draft confirms before returning to the transaction list', async () => {
+  const { user, router } = await setup('/transactions')
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
   try {
     await user.click(await screen.findByRole('link', { name: 'Tambah transaksi' }))
@@ -208,7 +208,7 @@ test('FAB back from a changed draft confirms before returning to the originating
     await user.click(screen.getByRole('button', { name: 'Kembali' }))
     expect(screen.getByLabelText('Nominal')).toHaveValue('5,000')
     await user.click(screen.getByRole('button', { name: 'Kembali' }))
-    expect(router.state.location.pathname).toBe('/wallets')
+    expect(router.state.location.pathname).toBe('/transactions')
   } finally {
     confirm.mockRestore()
   }

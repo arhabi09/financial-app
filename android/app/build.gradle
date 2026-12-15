@@ -1,14 +1,20 @@
 apply plugin: 'com.android.application'
 
+def aiOrigin = System.getenv('KANTONG_AI_ORIGIN') ?: ''
+if (aiOrigin && !(aiOrigin ==~ /https:\/\/[a-zA-Z0-9.-]+(:[0-9]{1,5})?/)) {
+    throw new GradleException('KANTONG_AI_ORIGIN must be an HTTPS origin without a path')
+}
+
 android {
+    buildFeatures { buildConfig = true }
     namespace = "com.naufal.financialapp"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.naufal.financialapp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 18
-        versionName "1.17"
+        versionCode 19
+        versionName "1.18"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -18,6 +24,7 @@ android {
     }
     buildTypes {
         release {
+            buildConfigField 'String', 'AI_ORIGIN', '"' + aiOrigin + '"'
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -29,7 +36,8 @@ android {
     }
     sourceSets {
         debug.java.srcDir 'src/localOnly/java'
-        release.java.srcDir 'src/localOnly/java'
+        release.java.srcDir 'src/sharedAi/java'
+        aiTest.java.srcDir 'src/sharedAi/java'
     }
 }
 

@@ -308,7 +308,7 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
       <div className={cn('space-y-2', rupiahFieldClass, largeAmountClass, compact && '[&_label]:sr-only [&_input]:text-3xl', invalidAmount
         ? '[&_label+div]:border-destructive [&_label+div]:bg-destructive/12'
         : '[&_label+div]:border-primary-ink/40 [&_label+div]:bg-primary-soft')}>
-        <RupiahInput label={t('transactions.amount')} value={amount} autoFocus={fresh && action!=='scan'} large onChange={changeAmount} />
+        <RupiahInput label={t('transactions.amount')} value={amount} large onChange={changeAmount} />
         <div className="grid grid-cols-4 gap-2">
           {[5, 10, 50, 100].map(step => {
             const next = readWholeRupiah(amount) + step * 1000

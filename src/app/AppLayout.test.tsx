@@ -10,7 +10,7 @@ test('renders transactions at /', async () => {
 })
 
 test('bottom nav has 5 tabs and a separate floating add button', async () => {
-  const router = renderAt('/transactions')
+  const router = renderAt('/transactions?type=expense')
   const nav = await screen.findByRole('navigation')
   for (const name of ['Transaksi', 'Ringkasan', 'Dompet', 'Anggaran', 'Lainnya']) {
     expect(nav).toContainElement(screen.getByRole('link', { name }))
@@ -21,6 +21,7 @@ test('bottom nav has 5 tabs and a separate floating add button', async () => {
   expect(add).toHaveAttribute('href', '/transactions/new')
   await userEvent.click(add)
   expect(router.state.location.pathname).toBe('/transactions/new')
+  expect(await screen.findByLabelText('Nominal')).not.toHaveFocus()
   expect(screen.queryByRole('link', { name: 'Tambah transaksi' })).not.toBeInTheDocument()
 })
 
@@ -59,3 +60,12 @@ test('old wallet bookmarks still open the wallet tab', async () => {
   await screen.findByRole('heading', { name: 'Dompet', level: 1 })
   expect(router.state.location.pathname).toBe('/wallets')
 })
+
+test.each(['/summary', '/wallets', '/budgets', '/budgets?tab=goals', '/more'])(
+  'does not show the floating transaction button on %s',
+  async path => {
+    renderAt(path)
+    await screen.findByRole('navigation', { name: 'Navigasi utama' })
+    expect(screen.queryByRole('link', { name: 'Tambah transaksi' })).not.toBeInTheDocument()
+  },
+)

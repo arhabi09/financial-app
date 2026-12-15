@@ -42,6 +42,9 @@ function spoken(text: string) {
     .replace(/\b(\d) belas\b/g, '1$1')
     .replace(/\b(\d) puluh(?: (\d)\b)?/g, (_, a, b) => a + (b ?? '0'))
     .replace(/\b(\d) ratus(?: (\d{1,2})\b)?/g, (_, a, b) => a + (b ?? '').padStart(2, '0'))
+    .replace(/\b(\d+) setengah (juta|ribu)\b/g, '$1,5 $2')
+    .replace(/\b(\d+) (juta|ribu) setengah\b/g, '$1,5 $2')
+    .replace(/\bsetengah (juta|ribu)\b/g, '0,5 $1')
     .replace(/(\d) koma (\d)/g, '$1,$2')
 }
 
@@ -57,10 +60,10 @@ function money(text: string) {
         .trim()
         .toLowerCase()
       const scale = /(?:jt|juta)$/.test(number) ? 1e6 : /(?:k|rb|ribu)$/.test(number) ? 1e3 : 1
-      const part = number.replace(/\s*[a-z]+$/, '').replace(/,0+$/, '')
+      const part = number.replace(/\s*[a-z]+$/, '').replace(/,0{1,2}$/, '')
       const value =
-        scale === 1 && /^\d{1,3}(\.\d{3})+$/.test(part)
-          ? Number(part.replaceAll('.', ''))
+        scale === 1 && /^(?:\d{1,3}(\.\d{3})+|[1-9]\d{0,2}(,\d{3})+)$/.test(part)
+          ? Number(part.replace(/[.,]/g, ''))
           : /^\d+(,\d+)?$/.test(part)
             ? Number(part.replace(',', '.')) * scale
             : NaN
@@ -108,6 +111,9 @@ export function parseNatural(
     .replace(/\brp\.\s*(?=\d)/g, 'rp ')
     .replace(/\bgo pay\b/g, 'gopay')
     .replace(/\bb c a\b/g, 'bca')
+    .replace(/\bo c b c\b/g, 'ocbc')
+    .replace(/\bb r i\b/g, 'bri')
+    .replace(/\bshopee pay\b/g, 'shopeepay')
     .replace(/\b(\d+)\s+(ribu|juta)\s+rupiah\b/g, '$1 $2')
     .replace(/,(?=\s)/g, '')
   if (/\bkemarin\b/.test(text)) date = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
@@ -147,7 +153,7 @@ export function parseNatural(
   const source = walletMatch(from, active)
   const missing =
     !source.id &&
-    (walletMatch(from, data.wallets).id || /\b(pake|pakai|dari|bca|bri|mandiri|dana|gopay|tunai)\b/.test(from))
+    (walletMatch(from, data.wallets).id || /\b(pake|pakai|dari|bca|bri|ocbc|mandiri|dana|gopay|shopeepay|tunai)\b/.test(from))
   const target = walletMatch(to ?? '', active)
   let note = rest
     .replace(/\b(pakai|pake|dari|ke|rupiah|transfer|tf)\b/g, ' ')

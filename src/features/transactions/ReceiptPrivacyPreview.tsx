@@ -20,7 +20,7 @@ function ReceiptPrivacyReview({ image, previewId, onSend, onClose }: Props) {
   const [zoom, setZoom] = useState(1)
   const [loaded, setLoaded] = useState(false)
   const [sending, setSending] = useState(false)
-  const [aiError, setAiError] = useState<'aiQuota' | 'aiAppCheck' | 'aiUnavailable' | 'aiError'>()
+  const [aiError, setAiError] = useState<'aiAuth' | 'aiQuota' | 'aiAppCheck' | 'aiUnavailable' | 'aiError'>()
   const canSend = Boolean(onSend && previewId)
 
   useEffect(() => () => { request.current = null }, [])
@@ -42,7 +42,8 @@ function ReceiptPrivacyReview({ image, previewId, onSend, onClose }: Props) {
     } catch (error) {
       if (request.current !== pending) return
       const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
-      if (code === 'AI_QUOTA') setAiError('aiQuota')
+      if (code === 'AI_AUTH') setAiError('aiAuth')
+      else if (code === 'AI_QUOTA') setAiError('aiQuota')
       else if (code === 'AI_APP_CHECK') setAiError('aiAppCheck')
       else if (code === 'AI_UNAVAILABLE' || code === 'REVIEW_UNAVAILABLE') setAiError('aiUnavailable')
       else setAiError('aiError')

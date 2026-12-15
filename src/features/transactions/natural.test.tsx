@@ -5,7 +5,7 @@ import { createMemoryStore } from '@/data/memory/memoryStore'
 import { renderApp } from '@/test/renderApp'
 import { parseNatural } from './natural'
 
-const wallets = ['BCA', 'Mandiri', 'DANA', 'GoPay', 'Tunai'].map((name) => ({
+const wallets = ['BCA', 'Mandiri', 'DANA', 'GoPay', 'Tunai', 'OCBC'].map((name) => ({
   name,
   id: name,
   archived: false,
@@ -17,6 +17,11 @@ const wallets = ['BCA', 'Mandiri', 'DANA', 'GoPay', 'Tunai'].map((name) => ({
 }))
 const data = { wallets, categories: buildDefaultCategories(), items: [] }
 test.each([
+  ['bensin lima puluh ribu pakai O C B C', 50000, 'OCBC', 'transport'],
+  ['gaji satu setengah juta BCA', 1500000, 'BCA', 'salary'],
+  ['gaji dua juta setengah BCA', 2500000, 'BCA', 'salary'],
+  ['kopi Rp25.000,00 tunai', 25000, 'Tunai', 'food'],
+  ['kopi 25,000 tunai', 25000, 'Tunai', 'food'],
   ['makan siang 25rb pake gopay', 25000, 'GoPay', 'food'],
   ['makan siang dua puluh lima ribu pakai GoPay', 25000, 'GoPay', 'food'],
   ['Makan siang, Rp. 25.000 pakai Go Pay.', 25000, 'GoPay', 'food'],
@@ -74,10 +79,10 @@ test('speech transcript and typed text share an editable transfer with a linked 
     { amount: 2500, categoryId: 'default-adminFee' },
   ])
 })
-test('quick add focuses the amount and preserves details when expanded', async () => {
+test('quick add leaves the amount unfocused and preserves details when expanded', async () => {
   const { user, router } = await setup()
   await act(() => router.navigate('/transactions/new', { state: { action: 'income' } }))
-  expect(screen.getByLabelText('Nominal')).toHaveFocus()
+  expect(screen.getByLabelText('Nominal')).not.toHaveFocus()
   await user.type(screen.getByLabelText('Nominal'), '15000')
   await user.click(screen.getByText('Detail lengkap'))
   expect(screen.getByLabelText('Nominal')).toHaveValue('15,000')
