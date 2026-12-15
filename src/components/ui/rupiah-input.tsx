@@ -3,11 +3,12 @@ import { formatRupiahInput, readWholeRupiah } from '@/lib/money'
 import { Input } from './input'
 import { Label } from './label'
 
-export function RupiahInput({ label, value, onChange, large }: {
+export function RupiahInput({ label, value, onChange, large, autoFocus }: {
   label: string
   value: string
   onChange(value: string): void
   large?: boolean
+  autoFocus?: boolean
 }) {
   const id = useId()
 
@@ -49,7 +50,7 @@ export function RupiahInput({ label, value, onChange, large }: {
     <Label htmlFor={id}>{label}</Label>
     <div className="flex items-center gap-2">
       <span className="text-muted-foreground" aria-hidden="true">Rp</span>
-      <Input id={id} inputMode="numeric" autoComplete="off" placeholder="0"
+      <Input id={id} inputMode="numeric" autoFocus={autoFocus} autoComplete="off" placeholder="0"
         value={value} onChange={event => update(event.currentTarget)} onPaste={paste}
         className={large ? 'h-14 text-2xl tabular-nums md:text-2xl' : 'h-11 tabular-nums'} />
     </div>

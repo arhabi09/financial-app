@@ -27,6 +27,7 @@ import { ruleName } from '@/features/recurring/recurringText'
 import { requestReminderPermission } from '@/features/recurring/reminders'
 import { transactionFor } from '@/features/recurring/schedule'
 import { useRecurringData } from '@/features/recurring/useRecurring'
+import { NaturalInput } from './NaturalInput'
 import { ReceiptCapture } from './ReceiptCapture'
 import { receiptNote } from './receiptDraft'
 import { checkBalances, removeTransaction, transactionChange } from './ledger'
@@ -110,7 +111,11 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
   const navigate = useNavigate()
   const proposed = recovery?.change.put.find(entry => !entry.linkedTransferId)
   const initial = proposed ?? item ?? (due && transactionFor(due.rule, due.entry, ''))
-  const [type, setType] = useState<TransactionType>(initial?.type ?? (savingsDeposit ? 'transfer' : 'expense'))
+  const action = useLocation().state?.action
+  const fresh = !initial && !savingsDeposit
+  const [compact, setCompact] = useState(fresh && (action==='income' || action==='expense'))
+  const [showNote, setShowNote] = useState(false)
+  const [type, setType] = useState<TransactionType>(initial?.type ?? (savingsDeposit ? 'transfer' : action === 'income' ? 'income' : 'expense'))
   const [amount, setAmount] = useState(initial ? formatRupiahInput(initial.amount) : '')
   const [walletId, setWalletId] = useState(() => {
     const recent = initial?.walletId ?? readRecent(uid, type).walletId ?? ''
@@ -235,7 +240,19 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
     {sourceWallets.length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm">
       {t('transactions.noWallet')} <Link to="/more/wallets" className="font-semibold underline">{t('manage.title.wallets')}</Link>
     </p>}
-    {!item && !recovery && !due && <ReceiptCapture key={uid} uid={uid} categories={data.categories} wallets={data.wallets} transactions={data.items}
+    {fresh && !compact && <NaturalInput data={data} apply={draft=>{
+      setType(draft.type)
+      setAmount(formatRupiahInput(draft.amount))
+      setCategoryId(draft.categoryId ?? '')
+      setWalletId(draft.walletId ?? (draft.missing || draft.ambiguous || draft.type==='transfer' ? '' : readRecent(uid,draft.type).walletId ?? ''))
+      setToWalletId(draft.toWalletId ?? '')
+      setDate(draft.date)
+      setNote(draft.note)
+      setFee(draft.fee ? formatRupiahInput(draft.fee) : '')
+      setInvalidAmount(false)
+      setError('')
+    }}/>}
+    {!compact && !item && !recovery && !due && <ReceiptCapture autoScan={action==='scan'} key={uid} uid={uid} categories={data.categories} wallets={data.wallets} transactions={data.items}
       onApply={(draft, receiptType) => {
       setType(receiptType)
       if (draft.walletId) setWalletId(draft.walletId)
@@ -252,20 +269,20 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
       <Repeat size={17} className="shrink-0 text-primary-ink" aria-hidden="true" />
       {t('recurring.confirming', { name: ruleName(due.rule, data.wallets, data.categories, t) })}
     </p>}
-    <form onSubmit={submit} className="flex min-w-0 flex-1 flex-col gap-4">
-      <fieldset>
+    <form onSubmit={submit} className={cn('flex min-w-0 flex-col', compact ? 'gap-2' : 'flex-1 gap-4')}>
+      {compact ? <h2 className="text-xl font-bold">{t(`transactions.types.${type}`)}</h2> : <fieldset>
         <legend className="sr-only">{t('manage.type')}</legend>
         <div className="grid grid-cols-3 gap-1 rounded-[0.875rem] bg-muted p-1">
           {transactionTypes.map(option => <button key={option} type="button" aria-pressed={type === option}
             className="min-h-11 rounded-xl px-1 text-xs font-semibold text-muted-foreground outline-none aria-pressed:bg-card aria-pressed:text-primary-ink focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
             onClick={() => selectType(option)}>{t(`transactions.types.${option}`)}</button>)}
         </div>
-      </fieldset>
+      </fieldset>}
 
       <div className={cn('space-y-2', rupiahFieldClass, largeAmountClass, invalidAmount
         ? '[&_label+div]:border-destructive [&_label+div]:bg-destructive/12'
         : '[&_label+div]:border-primary-ink/40 [&_label+div]:bg-primary-soft')}>
-        <RupiahInput label={t('transactions.amount')} value={amount} large onChange={value => {
+        <RupiahInput label={t('transactions.amount')} value={amount} autoFocus={fresh && action!=='scan'} large onChange={value => {
           setAmount(value)
           if (invalidAmount) {
             setInvalidAmount(false)
@@ -275,44 +292,46 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
         {invalidAmount && error && <ValidationMessage>{error}</ValidationMessage>}
       </div>
 
-      {type !== 'transfer' && <div className="space-y-1.5">
-        <Label id="tx-category-label" className={labelClass}>{t('manage.title.categories')}</Label>
-        {eligibleCategories.length ? <Popover.Root>
-          <Popover.Trigger type="button" aria-labelledby="tx-category-label tx-category-value"
-            className="flex min-h-[3.125rem] w-full items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <CategoryIcon size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span id="tx-category-value" className="min-w-0 flex-1 wrap-break-word">
-              {selectedCategory ? getCategoryName(selectedCategory, t) : t('transactions.chooseCategory')}
-            </span>
-            <ChevronDown size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content aria-labelledby="tx-category-label" align="start" sideOffset={6}
-              className="z-30 max-h-[min(18rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 shadow-md outline-none">
-              {eligibleCategories.map(category => {
-                const Icon = entryIcons[category.icon as keyof typeof entryIcons] ?? Tag
-                return <Popover.Close key={category.id} type="button" aria-pressed={selectedCategory?.id === category.id}
-                  className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
-                  onClick={() => setCategoryId(category.id)}>
-                  <Icon size={17} className="shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 wrap-break-word">{getCategoryName(category, t)}</span>
-                </Popover.Close>
-              })}
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root> : <Link to="/more/categories" className="inline-flex min-h-11 items-center text-sm underline">{t('transactions.manageCategories')}</Link>}
-      </div>}
+      <div className={compact ? 'grid grid-cols-2 gap-2 [&_label]:sr-only [&_button]:px-2' : 'contents'}>
+        {type !== 'transfer' && <div className="space-y-1.5">
+          <Label id="tx-category-label" className={labelClass}>{t('manage.title.categories')}</Label>
+          {eligibleCategories.length ? <Popover.Root>
+            <Popover.Trigger type="button" aria-labelledby="tx-category-label tx-category-value"
+              className="flex min-h-[3.125rem] w-full items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <CategoryIcon size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span id="tx-category-value" className="min-w-0 flex-1 wrap-break-word">
+                {selectedCategory ? getCategoryName(selectedCategory, t) : t('transactions.chooseCategory')}
+              </span>
+              <ChevronDown size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content aria-labelledby="tx-category-label" align="start" sideOffset={6}
+                className="z-30 max-h-[min(18rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 shadow-md outline-none">
+                {eligibleCategories.map(category => {
+                  const Icon = entryIcons[category.icon as keyof typeof entryIcons] ?? Tag
+                  return <Popover.Close key={category.id} type="button" aria-pressed={selectedCategory?.id === category.id}
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
+                    onClick={() => setCategoryId(category.id)}>
+                    <Icon size={17} className="shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 wrap-break-word">{getCategoryName(category, t)}</span>
+                  </Popover.Close>
+                })}
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root> : <Link to="/more/categories" className="inline-flex min-h-11 items-center text-sm underline">{t('transactions.manageCategories')}</Link>}
+        </div>}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="tx-wallet" className={labelClass}>{t(type === 'income' ? 'transactions.target' : 'transactions.source')}</Label>
-        <div className="relative">
-          <Wallet className={fieldIconClass} aria-hidden="true" />
-          <select id="tx-wallet" value={selectedWallet} className={transactionSelectClass}
-            onChange={event => setWalletId(event.target.value)}>
-            <option value="">{t('transactions.chooseWallet')}</option>
-            {sourceWallets.map(wallet => <option value={wallet.id} key={wallet.id}>{wallet.name}</option>)}
-          </select>
-          <ChevronDown size={14} className="pointer-events-none absolute right-3.5 top-[18px] text-muted-foreground" aria-hidden="true" />
+        <div className="space-y-1.5">
+          <Label htmlFor="tx-wallet" className={labelClass}>{t(type === 'income' ? 'transactions.target' : 'transactions.source')}</Label>
+          <div className="relative">
+            <Wallet className={fieldIconClass} aria-hidden="true" />
+            <select id="tx-wallet" value={selectedWallet} className={transactionSelectClass}
+              onChange={event => setWalletId(event.target.value)}>
+              <option value="">{t('transactions.chooseWallet')}</option>
+              {sourceWallets.map(wallet => <option value={wallet.id} key={wallet.id}>{wallet.name}</option>)}
+            </select>
+            <ChevronDown size={14} className="pointer-events-none absolute right-3.5 top-[18px] text-muted-foreground" aria-hidden="true" />
+          </div>
         </div>
       </div>
       {type === 'transfer' && <>
@@ -332,7 +351,7 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
           <RupiahInput label={t('transactions.fee')} value={fee} onChange={setFee} />
         </div>
       </>}
-      <div className="min-w-0 space-y-1.5">
+      <div className={cn("min-w-0 space-y-1.5",compact && "[&_label]:sr-only")}>
         <Label htmlFor="tx-date" className={labelClass}>{t('transactions.date')}</Label>
         <div className="relative">
           <CalendarDays className={fieldIconClass} aria-hidden="true" />
@@ -340,14 +359,18 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
             onChange={event => setDate(event.target.value)} />
         </div>
       </div>
-      <div className="space-y-1.5">
+      {compact && <div className="flex justify-between text-sm font-semibold text-primary-ink">
+        {!showNote && <button type="button" className="min-h-11" onClick={()=>setShowNote(true)}>{t('quick.note')}</button>}
+        <button type="button" className="min-h-11" onClick={()=>setCompact(false)}>{t('quick.details')}</button>
+      </div>}
+      {(!compact || showNote) && <div className="space-y-1.5">
         <Label htmlFor="tx-note" className={labelClass}>{t('transactions.note')}</Label>
         <div className="relative">
           <NotebookPen className={fieldIconClass} aria-hidden="true" />
           <Input id="tx-note" value={note} maxLength={500} className={fieldClass} onChange={event => setNote(event.target.value)} />
         </div>
-      </div>
-      {canRepeat && <div className="space-y-3 rounded-xl border border-border bg-card p-3.5">
+      </div>}
+      {!compact && canRepeat && <div className="space-y-3 rounded-xl border border-border bg-card p-3.5">
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
           <Repeat size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 flex-1 text-sm font-semibold">{t('recurring.repeat')}</span>
@@ -361,7 +384,7 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
         <Repeat size={16} aria-hidden="true" />{t(item.recurringId ? 'recurring.viewSchedule' : 'recurring.makeRecurring')}
       </Link>}
       {error && !invalidAmount && <ValidationMessage>{error}</ValidationMessage>}
-      <div className="mt-auto flex flex-col gap-2 pt-3">
+      <div className={cn("flex flex-col gap-2", !compact && "mt-auto pt-3")}>
         <Button type="submit" disabled={saving || !sourceWallets.length} className="h-[3.25rem] w-full rounded-[1rem] font-semibold">
           {t(saving ? 'transactions.saving' : 'transactions.save')} <Check size={17} aria-hidden="true" />
         </Button>
@@ -375,7 +398,8 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
 export function AddTransactionPage() {
   const { t } = useTranslation()
   const { id } = useParams()
-  const state = useLocation().state as { recovery?: RejectedLedgerChange; due?: RecurringDue; savingsDeposit?: SavingsDeposit; goalName?: string } | null
+  const {key:locationKey} = useLocation()
+  const state = useLocation().state as { action?: string; recovery?: RejectedLedgerChange; due?: RecurringDue; savingsDeposit?: SavingsDeposit; goalName?: string } | null
   const recovery = state?.recovery
   const savingsDeposit = !id && !recovery && !state?.due ? state?.savingsDeposit : undefined
   const { data, failed, retry } = useTransactionData()
@@ -391,12 +415,12 @@ export function AddTransactionPage() {
     <Link to={savingsDeposit ? savingsGoalPath(savingsDeposit) : '/transactions'} className="inline-flex min-h-11 items-center gap-2.5 self-start text-xs font-medium text-muted-foreground hover:text-foreground">
       <ArrowLeft size={18} className="text-foreground" aria-hidden="true" />{savingsDeposit ? state?.goalName ?? t('goals.title') : t('page.transactions')}
     </Link>
-    <header className="space-y-1.5">
+    <header className={state?.action ? 'sr-only' : 'space-y-1.5'}>
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t(item?.balanceAdjustment ? 'transactions.types.adjustment' : id ? 'transactions.edit' : 'page.addTransaction')}</h1>
       {!id && <p className="text-sm text-muted-foreground">{t('transactions.editorDescription')}</p>}
     </header>
     {!data || failed || waitingForDue ? <TransactionLoadState failed={failed} retry={retry} /> :
       id && !item ? <p role="status" className="rounded-xl border p-4">{t('transactions.missing')}</p> :
-        <TransactionEditor key={recovery?.id ?? id ?? due?.entry.id ?? savingsDeposit?.goalId ?? 'new'} data={data} item={item} recovery={recovery} due={due} savingsDeposit={savingsDeposit} />}
+        <TransactionEditor key={recovery?.id ?? id ?? due?.entry.id ?? savingsDeposit?.goalId ?? locationKey} data={data} item={item} recovery={recovery} due={due} savingsDeposit={savingsDeposit} />}
   </section>
 }

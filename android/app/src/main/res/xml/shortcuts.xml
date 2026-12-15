@@ -1,0 +1,11 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="expense" android:shortcutShortLabel="@string/quick_expense">
+        <intent android:action="kantong.expense" android:targetPackage="com.naufal.financialapp" android:targetClass="com.naufal.financialapp.MainActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="income" android:shortcutShortLabel="@string/quick_income">
+        <intent android:action="kantong.income" android:targetPackage="com.naufal.financialapp" android:targetClass="com.naufal.financialapp.MainActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="scan" android:shortcutShortLabel="@string/quick_scan">
+        <intent android:action="kantong.scan" android:targetPackage="com.naufal.financialapp" android:targetClass="com.naufal.financialapp.MainActivity"/>
+    </shortcut>
+</shortcuts>

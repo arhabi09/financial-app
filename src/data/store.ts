@@ -28,6 +28,8 @@ export interface LedgerChange {
 }
 
 export interface LedgerImport {
+  /** Opening balances used to validate a bank statement preview. */
+  openingBalances?: Record<string, number>
   wallets: Wallet[]
   categories: Category[]
   transactions: Transaction[]

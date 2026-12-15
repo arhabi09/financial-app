@@ -179,3 +179,23 @@ test('concurrent goal creation reserves the savings wallet once and never replac
   await expect(store.goals.create({ ...goal, id: other.id, walletId: other.id, amount: 0 }, other)).rejects.toThrow()
   expect(await store.wallets.get(other.id)).toBeUndefined()
 })
+
+test('bank import rejects a changed opening balance even when the ledger revision is unchanged', async () => {
+  const store = await freshStore()
+  await store.wallets.create({ ...wallet, initialBalance: 100000 })
+  await store.seedDefaults()
+  await waitForPendingWrites(db)
+  const start = await readLedger(store, snapshot => !snapshot.items.length)
+  const statement = {
+    wallets: [], categories: [], openingBalances: { [wallet.id]: 100000 },
+    transactions: [{
+      id: 'bank-row-ref', type: 'expense' as const, amount: 50000, walletId: wallet.id,
+      categoryId: 'default-food', note: 'Kopi', date: '2026-12-15', createdAt: wallet.createdAt, updatedAt: wallet.createdAt,
+    }],
+  }
+  await store.wallets.update(wallet.id, { initialBalance: 120000 })
+  await waitForPendingWrites(db)
+  expect((await store.wallets.get(wallet.id))?.initialBalance).toBe(120000)
+  await expect(store.importTransactions(start.revision, statement)).rejects.toThrow('import-stale')
+  expect((await readLedger(store, snapshot => !snapshot.items.length)).revision).toBe(start.revision)
+})

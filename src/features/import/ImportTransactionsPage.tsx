@@ -10,6 +10,7 @@ import { TransactionLoadState } from '@/features/transactions/TransactionLoadSta
 import { useTransactionData, type TransactionData } from '@/features/transactions/useTransactionData'
 import { formatDate } from '@/lib/date'
 import { formatRupiah } from '@/lib/money'
+import { BankImport } from './BankImport'
 import { ImportError, parseFamfinaRows, planFamfinaImport } from './famfinaImport'
 
 type ParsedRows = ReturnType<typeof parseFamfinaRows>
@@ -24,6 +25,8 @@ const activity = {
 
 export function ImportTransactionsPage() {
   const { t } = useTranslation()
+  const [bank,setBank] = useState(false)
+  const [busy,setBusy] = useState(false)
   const { data, failed, retry } = useTransactionData()
 
   return <section className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-xl flex-col gap-4 px-5 py-4 md:min-h-[min(46rem,calc(100dvh-4rem))]">
@@ -34,11 +37,16 @@ export function ImportTransactionsPage() {
       <h1 className="text-[1.875rem] leading-tight font-bold tracking-tight">{t('import.preview')}</h1>
       <p className="text-sm text-muted-foreground">{t('import.previewHint')}</p>
     </header>
-    {data && !failed ? <ImportForm data={data} /> : <TransactionLoadState failed={failed} retry={retry} />}
+    <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+      {[false,true].map(value=><button key={String(value)} disabled={busy} aria-pressed={bank===value}
+        className="min-h-11 rounded-lg text-sm font-semibold aria-pressed:bg-card aria-pressed:text-primary-ink"
+        onClick={()=>setBank(value)}>{t(value?'bank.title':'bank.famfina')}</button>)}
+    </div>
+    {data && !failed ? bank ? <BankImport data={data} busy={setBusy}/> : <ImportForm data={data} busy={setBusy}/> : <TransactionLoadState failed={failed} retry={retry} />}
   </section>
 }
 
-function ImportForm({ data: { wallets, categories, items, revision, pendingIds } }: { data: TransactionData }) {
+function ImportForm({ data: { wallets, categories, items, revision, pendingIds },busy }: { data: TransactionData; busy(value:boolean):void }) {
   const { t, i18n } = useTranslation()
   const store = useStore()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -102,6 +110,7 @@ function ImportForm({ data: { wallets, categories, items, revision, pendingIds }
   async function save() {
     if (!plan?.transactions.length || plan.balanceError || pending || pendingIds.size || importing.current) return
     importing.current = true
+    busy(true)
     setSaving(true)
     setError(null)
     try {
@@ -111,6 +120,7 @@ function ImportForm({ data: { wallets, categories, items, revision, pendingIds }
     } catch (failure) {
       setError(new ImportError(failure instanceof Error && failure.message === 'import-stale' ? 'stale' : 'save'))
     } finally {
+      busy(false)
       setSaving(false)
       importing.current = false
     }

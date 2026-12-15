@@ -232,7 +232,7 @@ export function createFirestoreStore(db: Firestore, uid: string): DataStore {
 
   function appendTransactions(
     expectedRevision: string | null,
-    { wallets, categories, transactions }: LedgerImport,
+    { wallets, categories, transactions, openingBalances }: LedgerImport,
     expectedWallet?: { id: string; openingBalance: number },
   ) {
     const conflict = expectedWallet ? 'reconcile-stale' : 'import-stale'
@@ -252,6 +252,8 @@ export function createFirestoreStore(db: Firestore, uid: string): DataStore {
       ]
       const snapshots = await Promise.all(referenced.map(ref => tx.get(ref)))
       if (snapshots.some(snapshot => !snapshot.exists() || snapshot.data().archived)) throw new Error(conflict)
+      if (openingBalances && snapshots.some(snapshot=>snapshot.ref.parent.id==='wallets'
+        && snapshot.data()?.initialBalance!==openingBalances[snapshot.id])) throw new Error(conflict)
       if (expectedWallet) {
         const wallet = snapshots.find(snapshot => snapshot.ref.parent.id === 'wallets' && snapshot.id === expectedWallet.id)
         if (wallet?.data()?.initialBalance !== expectedWallet.openingBalance) throw new Error(conflict)

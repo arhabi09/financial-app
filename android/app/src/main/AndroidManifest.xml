@@ -22,7 +22,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
         </activity>
+        <receiver android:name=".QuickWidget" android:exported="false" android:label="Kantong">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.DATE_CHANGED"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_widget"/>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -44,7 +53,9 @@
         </provider>
     </application>
 
-    <!-- Permissions -->
+    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
 
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>
