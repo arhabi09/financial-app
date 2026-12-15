@@ -78,7 +78,9 @@ function money(text: string) {
 
 function walletMatch(text: string, wallets: Wallet[]) {
   const phrase = ' ' + text.trim().replace(/\s+/g, ' ') + ' '
-  const exact = wallets.filter((w) => phrase.includes(' ' + w.name.toLowerCase() + ' '))
+  const exact = wallets.filter((w) =>
+    phrase.includes(' ' + w.name.toLowerCase().replace(/\bgo pay\b/g, 'gopay') + ' '),
+  )
   const matches = exact.length
     ? exact
     : wallets.filter(
@@ -103,6 +105,11 @@ export function parseNatural(
     .trim()
     .replace(/\s+/g, ' ')
     .replace(/[.!?]$/, '')
+    .replace(/\brp\.\s*(?=\d)/g, 'rp ')
+    .replace(/\bgo pay\b/g, 'gopay')
+    .replace(/\bb c a\b/g, 'bca')
+    .replace(/\b(\d+)\s+(ribu|juta)\s+rupiah\b/g, '$1 $2')
+    .replace(/,(?=\s)/g, '')
   if (/\bkemarin\b/.test(text)) date = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
   const months = 'januari februari maret april mei juni juli agustus september oktober november desember'.split(
     ' ',

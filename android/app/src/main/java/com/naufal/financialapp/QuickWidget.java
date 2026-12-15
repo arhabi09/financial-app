@@ -3,6 +3,7 @@ package com.naufal.financialapp;
 import android.app.PendingIntent;
 import android.appwidget.*;
 import android.content.*;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -25,11 +26,14 @@ public class QuickWidget extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(c.getPackageName(),R.layout.quick_widget);
         int[] buttons = {R.id.expense,R.id.income,R.id.scan};
         String[] actions = {"expense","income","scan"};
-        String[] labels = en ? new String[]{"− Expense","+ Income","Scan"} : new String[]{"− Pengeluaran","+ Pemasukan","Scan"};
+        Configuration locale = new Configuration(c.getResources().getConfiguration());
+        locale.setLocale(en ? Locale.ENGLISH : new Locale("id"));
+        Context localized = c.createConfigurationContext(locale);
+        int[] labels = {R.string.widget_expense, R.string.widget_income, R.string.quick_scan};
         for (int i=0;i<buttons.length;i++) {
             Intent intent = new Intent(c,MainActivity.class).setAction("kantong."+actions[i])
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            views.setTextViewText(buttons[i],labels[i]);
+            views.setTextViewText(buttons[i],localized.getString(labels[i]));
             views.setOnClickPendingIntent(buttons[i],PendingIntent.getActivity(c,i,intent,PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
         String today = new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());

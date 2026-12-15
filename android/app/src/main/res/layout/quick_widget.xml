@@ -1,14 +1,23 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:gravity="center" android:orientation="vertical" android:background="@drawable/quick_background">
-    <TextView android:id="@+id/total" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:textColor="#BBF7D0" android:textSize="12sp" android:visibility="gone"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
-        <TextView android:id="@+id/expense" android:layout_width="0dp" android:layout_weight="2" android:layout_height="44dp"
-            android:gravity="center" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp"/>
-        <TextView android:id="@+id/income" android:layout_width="0dp" android:layout_weight="2" android:layout_height="44dp"
-            android:gravity="center" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp"/>
-        <TextView android:id="@+id/scan" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp"
-            android:gravity="center" android:textColor="#BBF7D0" android:textStyle="bold" android:textSize="12sp"/>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="center" android:paddingVertical="5dp"
+        android:gravity="center" android:orientation="vertical" android:background="@drawable/quick_background">
+        <TextView android:id="@+id/total" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#D7DFFF" android:textSize="12sp" android:maxLines="1" android:visibility="gone"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
+            <TextView android:id="@+id/expense" android:layout_width="0dp" android:layout_weight="1" android:layout_height="52dp"
+                android:gravity="center" android:drawableTop="@drawable/quick_expense" android:drawablePadding="3dp"
+                android:paddingTop="5dp" android:paddingBottom="4dp" android:text="@string/widget_expense"
+                android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp" android:maxLines="1"/>
+            <TextView android:id="@+id/income" android:layout_width="0dp" android:layout_weight="1" android:layout_height="52dp"
+                android:gravity="center" android:drawableTop="@drawable/quick_income" android:drawablePadding="3dp"
+                android:paddingTop="5dp" android:paddingBottom="4dp" android:text="@string/widget_income"
+                android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp" android:maxLines="1"/>
+            <TextView android:id="@+id/scan" android:layout_width="0dp" android:layout_weight="1" android:layout_height="52dp"
+                android:gravity="center" android:drawableTop="@drawable/quick_scan" android:drawablePadding="3dp"
+                android:paddingTop="5dp" android:paddingBottom="4dp" android:text="@string/quick_scan"
+                android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp" android:maxLines="1"/>
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

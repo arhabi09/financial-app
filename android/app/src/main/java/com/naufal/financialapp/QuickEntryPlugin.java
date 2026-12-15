@@ -1,6 +1,10 @@
 package com.naufal.financialapp;
 
 import android.Manifest;
+import android.app.Activity;
+import android.net.Uri;
+import android.provider.Settings;
+import androidx.activity.result.ActivityResult;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,7 +22,8 @@ public class QuickEntryPlugin extends Plugin {
     private String pending;
     private SpeechRecognizer recognizer;
     private PluginCall listening;
-    private final Runnable timeout = () -> finish(null, false);
+    private String partial;
+    private final Runnable timeout = () -> finish(partial, "SILENCE");
 
     @Override public void load() { receive(getActivity().getIntent()); }
     @Override protected void handleOnNewIntent(Intent intent) { receive(intent); }
@@ -43,63 +48,136 @@ public class QuickEntryPlugin extends Plugin {
         call.resolve();
     }
 
-    @PluginMethod public void listen(PluginCall call) {
-        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
-            call.reject("Unavailable");
-        } else if (getPermissionState("mic") != PermissionState.GRANTED) {
-            requestPermissionForAlias("mic",call,"microphone");
-        } else microphone(call);
+    private Intent speechIntent() {
+        return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
     }
 
-    @PermissionCallback private void microphone(PluginCall call) {
-        if (getPermissionState("mic") != PermissionState.GRANTED) { call.reject("Denied"); return; }
+    @PluginMethod public void listen(PluginCall call) {
         main.post(() -> {
-            if (listening != null || Build.VERSION.SDK_INT < 31) { call.reject("Unavailable"); return; }
-            listening = call;
-            try {
-                recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
-                recognizer.setRecognitionListener(new RecognitionListener() {
-                    public void onReadyForSpeech(Bundle b) {}
-                    public void onBeginningOfSpeech() {}
-                    public void onRmsChanged(float f) {}
-                    public void onBufferReceived(byte[] b) {}
-                    public void onEndOfSpeech() {}
-                    public void onPartialResults(Bundle b) {}
-                    public void onEvent(int i, Bundle b) {}
-                    public void onError(int code) { if (listening == call) finish(null,false); }
-                    public void onResults(Bundle b) {
-                        var texts = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                        if (listening == call) finish(texts == null || texts.isEmpty() ? null : texts.get(0),false);
-                    }
-                });
-                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"id-ID")
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-                main.postDelayed(timeout,30000);
-                recognizer.startListening(intent);
-            } catch (RuntimeException ex) { finish(null,false); }
+            if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
+                call.reject("No local recognizer", "LOCAL_UNAVAILABLE");
+            } else if (getPermissionState("mic") != PermissionState.GRANTED) {
+                requestPermissionForAlias("mic", call, "microphone");
+            } else microphone(call);
         });
     }
 
-    private void finish(String text, boolean cancelled) {
+    @PermissionCallback private void microphone(PluginCall call) {
+        if (getPermissionState("mic") != PermissionState.GRANTED) {
+            call.reject("Microphone permission required", "DENIED");
+            return;
+        }
+        if (listening != null || Build.VERSION.SDK_INT < 31) {
+            call.reject("Recognizer busy", "BUSY");
+            return;
+        }
+        listening = call;
+        partial = null;
+        try {
+            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                public void onReadyForSpeech(Bundle b) {
+                    if (listening == call) notifyListeners("ready", new JSObject());
+                }
+                public void onBeginningOfSpeech() {}
+                public void onRmsChanged(float f) {}
+                public void onBufferReceived(byte[] b) {}
+                public void onEndOfSpeech() {}
+                public void onPartialResults(Bundle b) {
+                    String text = first(b);
+                    if (listening == call && text != null) partial = text;
+                }
+                public void onEvent(int i, Bundle b) {}
+                public void onError(int code) {
+                    if (listening != call) return;
+                    switch (code) {
+                        case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: finish(null, "DENIED"); break;
+                        case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+                        case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE: finish(null, "LANGUAGE"); break;
+                        case SpeechRecognizer.ERROR_AUDIO:
+                        case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: finish(null, "BUSY"); break;
+                        case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                        case SpeechRecognizer.ERROR_NO_MATCH: finish(partial, "SILENCE"); break;
+                        default: finish(null, "LOCAL_UNAVAILABLE");
+                    }
+                }
+                public void onResults(Bundle b) {
+                    if (listening != call) return;
+                    String result = first(b);
+                    finish(result == null ? partial : result, "SILENCE");
+                }
+            });
+            main.postDelayed(timeout, 30000);
+            recognizer.startListening(speechIntent()
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true));
+        } catch (RuntimeException ex) { finish(null, "LOCAL_UNAVAILABLE"); }
+    }
+
+    private static String first(Bundle bundle) {
+        var texts = bundle == null ? null : bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        return texts == null || texts.isEmpty() || texts.get(0).trim().isEmpty() ? null : texts.get(0);
+    }
+
+    private void finish(String text, String error) {
         main.removeCallbacks(timeout);
         PluginCall call = listening;
         listening = null;
+        partial = null;
         if (recognizer != null) { recognizer.destroy(); recognizer = null; }
         if (call == null) return;
-        if (cancelled) call.resolve(new JSObject());
-        else if (text == null || text.trim().isEmpty()) call.reject("Unavailable");
-        else call.resolve(new JSObject().put("text",text));
+        if (text != null) call.resolve(new JSObject().put("text", text));
+        else if (error == null) call.resolve(new JSObject());
+        else call.reject("Speech recognition failed", error);
     }
 
     @PluginMethod public void stop(PluginCall call) {
         main.post(() -> {
-            if (call.getBoolean("cancel",true)) finish(null,true);
-            else if (recognizer != null) recognizer.stopListening();
+            if (call.getBoolean("cancel", true)) finish(null, null);
+            else if (recognizer != null) {
+                main.removeCallbacks(timeout);
+                main.postDelayed(timeout, 4000);
+                recognizer.stopListening();
+            }
             call.resolve();
         });
     }
-    @Override protected void handleOnPause() { finish(null,true); }
-    @Override protected void handleOnDestroy() { finish(null,true); }
+
+    // Only invoked after the user chooses the separate system dictation option.
+    @PluginMethod public void systemVoice(PluginCall call) {
+        main.post(() -> {
+            try {
+                startActivityForResult(call, speechIntent(), "onSystemVoice");
+            } catch (RuntimeException e) {
+                call.reject("No dictation app", "SYSTEM_UNAVAILABLE");
+            }
+        });
+    }
+
+    @ActivityCallback private void onSystemVoice(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            call.resolve(new JSObject());
+            return;
+        }
+        var texts = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (texts == null || texts.isEmpty() || texts.get(0).trim().isEmpty()) call.reject("No speech", "SILENCE");
+        else call.resolve(new JSObject().put("text", texts.get(0)));
+    }
+
+    @PluginMethod public void microphoneSettings(PluginCall call) {
+        main.post(() -> {
+            try {
+                getActivity().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getContext().getPackageName(), null)));
+                call.resolve();
+            } catch (RuntimeException e) { call.reject("Settings unavailable"); }
+        });
+    }
+
+    @Override protected void handleOnPause() { finish(null, null); }
+    @Override protected void handleOnDestroy() { finish(null, null); }
 }
