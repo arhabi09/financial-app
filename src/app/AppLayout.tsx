@@ -1,3 +1,5 @@
+import { QuickAndroid } from '@/features/transactions/QuickAndroid'
+import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -27,6 +29,7 @@ export function AppLayout() {
         </div>
       </main>
       <RecurringRunner />
+      {Capacitor.getPlatform() === 'android' && <QuickAndroid />}
       <AppNav hideOnMobile={hideMobileNav} />
     </div>
   )

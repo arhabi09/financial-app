@@ -80,7 +80,7 @@ export function RequireAuth() {
   if (status === 'loading') return <FullScreenSpinner />
   if (!user || !store) return <Navigate to="/login" replace />
   return (
-    <StoreProvider store={store}>
+    <StoreProvider key={uid} store={store}>
       <SessionGate>
         <Outlet />
       </SessionGate>

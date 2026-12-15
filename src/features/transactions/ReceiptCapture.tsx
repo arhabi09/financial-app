@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { Camera, ImagePlus, ScanLine } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffectEvent, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { RupiahInput } from '@/components/ui/rupiah-input'
@@ -19,7 +19,8 @@ function discardReview(reviewId: string) {
   void receiptScanner.discard({ reviewId }).catch(() => {})
 }
 
-export function ReceiptCapture({ uid, categories, wallets, transactions, onApply }: {
+export function ReceiptCapture({ autoScan, uid, categories, wallets, transactions, onApply }: {
+  autoScan?: boolean
   uid: string
   categories: Category[]
   wallets: Wallet[]
@@ -156,6 +157,13 @@ export function ReceiptCapture({ uid, categories, wallets, transactions, onApply
     const input = source === 'camera' ? camera.current : gallery.current
     input?.click()
   }
+
+  const startCamera = useEffectEvent(() => pick('camera'))
+  useEffect(() => {
+    if (!autoScan || !native) return
+    const timer = setTimeout(startCamera, 0)
+    return () => clearTimeout(timer)
+  }, [autoScan, native])
 
   function fileSelected(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0]

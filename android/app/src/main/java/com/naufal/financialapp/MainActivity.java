@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AndroidGoogleAuthPlugin.class);
         registerPlugin(ReceiptScannerPlugin.class);
         registerPlugin(ReceiptPrivacySettingsPlugin.class);
+        registerPlugin(QuickEntryPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

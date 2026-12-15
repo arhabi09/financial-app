@@ -96,13 +96,15 @@ function TransactionList({ data }: { data: TransactionData }) {
   const { t, i18n } = useTranslation()
   const location = useLocation()
   const defaults = listDefaults(location.search, location.state?.month)
-  const [period, setPeriod] = useState(defaults.period)
+  const [imported,setImported] = useState<Set<string>|null>(()=>location.state?.importIds ? new Set<string>(location.state.importIds) : null)
+  const [period, setPeriod] = useState(imported ? '' : defaults.period)
   const [type, setType] = useState<string>(defaults.type)
   const [wallet, setWallet] = useState('')
   const [category, setCategory] = useState('')
   const [search, setSearch] = useState('')
   const query = search.trim().toLocaleLowerCase(i18n.language)
   const filtered = data.items.filter(item =>
+    (!imported || imported.has(item.id)) &&
     (!period || item.date.startsWith(period)) &&
     (!type || (item.balanceAdjustment ? type === 'adjustment' : item.type === type)) &&
     (!wallet || item.walletId === wallet || item.toWalletId === wallet) &&
@@ -124,6 +126,10 @@ function TransactionList({ data }: { data: TransactionData }) {
   const saved = data.items.find(item => item.id === location.state?.savedId)
 
   return <div className="space-y-5">
+    {imported && <div role="status" className="flex items-center justify-between rounded-xl bg-income-soft p-3 text-sm">
+      {t('import.saved',{count:imported.size})}
+      <Button variant="ghost" onClick={()=>setImported(null)}>{t('bank.all')}</Button>
+    </div>}
     {saved && <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3">
       <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-income-soft text-income-ink">
         <Check size={20} aria-hidden="true" />
@@ -131,11 +137,12 @@ function TransactionList({ data }: { data: TransactionData }) {
       <div className="min-w-0 flex-1">
         <p className="font-bold">{t('transactions.saved')}</p>
         <p className="text-xs text-muted-foreground">
-          {t(`transactions.types.${saved.type}`)} · {formatDate(saved.date, lang, 'long')}
+          {wallets.get(saved.walletId)} · {t(`transactions.types.${saved.type}`)} · {formatDate(saved.date, lang, 'long')}
         </p>
         {data.pendingIds.has(saved.id) && <p className="text-xs text-muted-foreground">{t('transactions.pending')}</p>}
       </div>
       <p className={`font-semibold tabular-nums ${appearance[saved.type].color}`}>{appearance[saved.type].sign}{formatRupiah(saved.amount)}</p>
+      <Link className="text-sm font-semibold text-primary-ink underline" to={`/transactions/${encodeURIComponent(saved.id)}/edit`}>{t('quick.edit')}</Link>
     </div>}
     <RejectedChanges data={data} />
     <DueList data={data} />

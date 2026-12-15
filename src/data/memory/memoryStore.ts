@@ -158,6 +158,13 @@ export function createMemoryStore(opts: { pending?: boolean } = {}): DataStore {
     categories,
     transactions,
     async importTransactions(revision, data) {
+      if (data.openingBalances) {
+        const ids = new Set(data.transactions.flatMap(x=>x.toWalletId ? [x.walletId,x.toWalletId] : [x.walletId]))
+        for (const id of ids) {
+          const current = await wallets.get(id)
+          if (!current || current.archived || current.initialBalance!==data.openingBalances[id]) throw new Error('import-stale')
+        }
+      }
       transactions.applyAppend(revision, data.transactions, () => {
         for (const wallet of data.wallets) void wallets.create(wallet)
         for (const category of data.categories) void categories.create(category)

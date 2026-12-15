@@ -23,6 +23,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useStore } from '@/data/StoreProvider'
 import type { Theme } from '@/data/types'
 import { ReminderSettings } from '@/features/recurring/ReminderSettings'
+import { WidgetSetting } from '@/features/transactions/QuickAndroid'
 import { ReceiptPrivacySettings } from '@/features/transactions/ReceiptPrivacySettings'
 import { useSettings } from '@/features/settings/useSettings'
 import { authErrorKey, googleWasCancelled } from '@/features/auth/authErrors'
@@ -221,7 +222,7 @@ export function MorePage() {
         />
       </section>
       <ReminderSettings />
-      {user && Capacitor.getPlatform() === 'android' && <ReceiptPrivacySettings key={user.uid} uid={user.uid} />}
+      {user && Capacitor.getPlatform() === 'android' && <><WidgetSetting uid={user.uid}/><ReceiptPrivacySettings key={user.uid} uid={user.uid} /></>}
       <AccountSection />
     </section>
   )

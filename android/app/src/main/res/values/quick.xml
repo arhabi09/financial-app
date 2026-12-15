@@ -1,0 +1,5 @@
+<resources>
+    <string name="quick_expense">Pengeluaran</string>
+    <string name="quick_income">Pemasukan</string>
+    <string name="quick_scan">Scan</string>
+</resources>
