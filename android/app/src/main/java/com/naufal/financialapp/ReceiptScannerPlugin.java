@@ -167,7 +167,7 @@ public class ReceiptScannerPlugin extends Plugin {
         }
 
         try {
-            session.consent.setCancellation(ReceiptAi.analyze(jpeg, fields, (json, errorCode) -> {
+            session.consent.setCancellation(ReceiptAi.analyze(jpeg, fields, call.getString("idToken"), (json, errorCode) -> {
                 if (destroyed) {
                     return;
                 }

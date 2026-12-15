@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kantong-gemini",
+  "main": "api.mjs",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "vars": {
+    "GEMINI_ENABLED": "true",
+    "GEMINI_DAILY_PER_USER": "20",
+    "GEMINI_DAILY_TOTAL": "80"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kantong-quota",
+      "database_id": "c17de8b5-79b2-4e46-a66b-cfda0ceee710"
+    }
+  ]
+}

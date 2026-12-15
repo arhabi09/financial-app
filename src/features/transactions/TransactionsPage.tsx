@@ -4,7 +4,7 @@ import { TransactionActions } from './TransactionActions'
 import { EntryPicker } from '@/features/manage/EntryPicker'
 import { walletBalances } from '@/features/manage/walletBalance'
 import { useLocalToday } from '@/lib/useLocalToday'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronDown, CloudOff, List, Scale, Search, Tag } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronDown, CloudOff, List, Plus, Scale, Search, Tag } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
@@ -291,7 +291,7 @@ export function TransactionsPage() {
   const { t } = useTranslation()
   const { data, failed, retry } = useTransactionData()
   const { key } = useLocation()
-  return <section className="space-y-5 px-5 py-5 md:px-6">
+  return <section className="space-y-5 px-5 pt-5 pb-24 md:px-6">
     <header className="flex items-start justify-between gap-3">
       <div className="space-y-1.5">
         <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t('page.transactions')}</h1>
@@ -300,5 +300,9 @@ export function TransactionsPage() {
       <KantongMark className="md:hidden" />
     </header>
     {!data || failed ? <TransactionLoadState failed={failed} retry={retry} /> : <TransactionList key={key} data={data} />}
+    <Link to="/transactions/new" state={{ from: '/transactions' }} aria-label={t('nav.add')} title={t('nav.add')}
+      className="fixed right-[max(1rem,calc(50%-13rem))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary active:scale-95 md:right-8 md:bottom-8">
+      <Plus className="size-7" aria-hidden="true" />
+    </Link>
   </section>
 }

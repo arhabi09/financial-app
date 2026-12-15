@@ -4,19 +4,20 @@ Aplikasi pencatatan keuangan pribadi yang mobile first: pemasukan, pengeluaran, 
 
 > **Status:** login dan sinkronisasi Firebase, dompet, transaksi, anggaran, serta dashboard Ringkasan sudah tersedia. Petunjuk build APK ada di bagian Android.
 > Detail fitur ada di [PRD](docs/superpowers/specs/2026-11-13-famfina-clone-design.md).
-> Status rilis dan langkah deploy ada di [Handoff Kantong](docs/HANDOFF.md). Untuk scan Gemini di Android, lihat [cara build APK uji](docs/HANDOFF.md#build-apk-uji-dengan-gemini).
+> Status rilis dan langkah deploy ada di [Handoff Kantong](docs/HANDOFF.md). Untuk uji dikte dan scan Gemini di Android, lihat [panduan backend](backend/README.md).
 
-## Pencatatan transaksi di Kantong 1.17
+## Pencatatan transaksi di Kantong 1.18
 
 Logo **K Pocket** memadukan huruf K putih dan koin hijau limau di atas latar biru. Logo ini muncul di ikon dan layar pembuka Android, tab browser, halaman masuk dan daftar, serta navigasi aplikasi. [SVG](docs/brand/kantong.svg) dan [PNG](docs/brand/kantong.png) tersedia untuk materi pendukung.
 
-- **Beranda Transaksi** — setelah masuk, ketuk **+** di kanan bawah. Pilih **Dompet** langsung dari navigasi utama. Formulir tambah dan edit dompet, kategori, dan anggaran memiliki halaman sendiri.
+- **Beranda Transaksi** — setelah masuk, ketuk **+** di kanan bawah halaman Transaksi. Tombol ini hanya muncul di halaman tersebut. Saat formulir terbuka, keyboard tetap tertutup sampai kamu memilih kolom isian. Pilih **Dompet** langsung dari navigasi utama. Formulir tambah dan edit dompet, kategori, dan anggaran memiliki halaman sendiri.
 - **Isi draf** — gunakan tombol nominal cepat, cari kategori atau dompet, atau tambahkan pilihan baru dari panel tanpa keluar dari draf. Untuk transfer, pilih dua dompet berbeda. Periksa perkiraan saldo akhir pada tanggal transaksi, termasuk biaya admin.
 - **Kelola riwayat** — geser ke kiri atau buka menu **…** untuk mengedit, menduplikasi, atau menghapus transaksi. Duplikat menjadi draf bertanggal hari ini. Pilih **Urungkan** dalam 8 detik untuk memulihkan transaksi yang dihapus beserta biaya terkait. Filter dan posisi daftar dipertahankan setelah mengedit. **Reset filter** mengembalikan daftar bulan berjalan.
 
 - **Quick Add di Android** — di widget Kantong, pilih Keluar, Masuk, atau Scan. Kalau menekan lama ikon aplikasi, pilih Pengeluaran, Pemasukan, atau Scan. Di Quick Add, isi nominal langsung atau pilih Ketik atau Bicara. Formulir ringkas mengingat dompet dan kategori terakhir per jenis transaksi. Gunakan Detail lengkap untuk melanjutkan di editor. Total hari ini hanya muncul di widget lebar jika pengguna menonaktifkan Sembunyikan nominal di widget pada menu Lainnya.
-- **Ketik transaksi** — dari Tambah transaksi, coba `makan siang 25rb pake gopay` atau `transfer BCA ke DANA 200rb admin 2.500`. Pilih Isi formulir, periksa draf, lalu simpan.
+- **Ketik transaksi** — dari Tambah transaksi, coba `makan siang 25rb pake gopay`, `transfer BCA ke DANA 200rb admin 2.500`, atau `gaji dua juta setengah pakai O C B C`. Pilih Isi formulir, periksa draf, lalu simpan.
 - **Dikte di Android** — tekan **Bicara** dan tunggu **Bicara sekarang**. Periksa transkrip sebelum mengisi formulir. Pengenalan lokal memerlukan Android 12 ke atas dan dukungan bahasa Indonesia. Jika izin mikrofon ditolak, buka pengaturan aplikasi dari pesan yang muncul. Jika dikte lokal gagal, pengguna bisa mengetik atau memilih **Dikte Android**. Layanan dikte Android dapat mengirim audio ke penyedia suara melalui internet. Kantong hanya membuka layanan itu setelah pengguna memilihnya.
+- **Uji Gemini di Android** — pada APK 1.18 dengan akses uji, buka **Tambah transaksi → Gemini → Mulai rekam**. Ucapkan satu contoh fiktif seperti “Beli kopi dua puluh lima ribu rupiah”. Rekaman maksimal 20 detik dan baru dikirim saat kamu memilih **Kirim ke Gemini**. Periksa nominal Rp25.000 dan dompet sebelum menyimpan. Untuk struk fiktif, periksa gambar tersamarkan sebelum mengirim. Gunakan data fiktif tanpa informasi pribadi atau sensitif. Web tetap mendukung input teks dan OCR lokal.
 - **Lainnya → Impor transaksi → Mutasi bank** — pilih dompet pribadi dan satu file CSV atau XLSX hingga 2 MB. Pilih lembar, periksa kolom, format tanggal dan nominal, lalu tinjau kecocokan dan perubahan saldo. Debit mengurangi saldo dan kredit menambah saldo. Mengubah catatan lama menjadi transfer menghapus kategorinya. Tunggu sinkronisasi selesai sebelum menyimpan hingga 499 catatan per impor, termasuk biaya. Gunakan rentang lebih pendek untuk file besar.
 
 File mutasi dibaca di perangkat. Nomor rekening panjang dalam deskripsi disamarkan. Jalur Rekap Famfina tetap tersedia.
@@ -59,7 +60,7 @@ Buka **http://localhost:5173**, lalu masuk dengan akun development:
 
 Tampilannya responsif:
 - **Layar ≥ 768px** (laptop/tablet): navigasi di **sidebar kiri** dan konten melebar.
-- **Layar < 768px** (HP): navigasi di **bawah** dengan tombol **+** di tengah, sama seperti di APK Android.
+- **Layar < 768px** (HP): navigasi berada di **bawah**. Di halaman Transaksi, tombol **+** mengambang di kanan bawah, di atas bilah navigasi.
 
 Untuk melihat versi HP di laptop, buka DevTools (`Cmd+Option+I`), aktifkan **Device Toolbar** (`Cmd+Shift+M`), lalu pilih ukuran HP.
 
@@ -103,6 +104,8 @@ Siapkan JDK 21, Android SDK Platform 36, Build Tools 35.0.0, dan Platform Tools.
 nvm use
 npm run android:release
 ```
+
+Tanpa `KANTONG_AI_ORIGIN`, build rilis menyembunyikan Gemini. Untuk mereproduksi APK uji 1.18, ikuti [petunjuk konfigurasi dan batas penggunaan](docs/HANDOFF.md#gemini-dan-batas-penggunaan). Kunci Gemini dan daftar akun hanya disimpan di Cloudflare.
 
 APK siap dipindah ke HP dari `android/app/build/outputs/apk/release/financial-app.apk`. Buka file di HP dan izinkan aplikasi pengelola file memasang aplikasi jika Android memintanya. Untuk update, pakai keystore yang sama dan naikkan `versionCode` di `android/app/build.gradle` sebelum membangun versi berikutnya.
 

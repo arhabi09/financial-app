@@ -42,3 +42,11 @@ release.password
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# Private Gemini server
+backend/.env*
+!backend/.env.example
+backend/*.sqlite*
+backend/.wrangler/
+backend/.dev.vars*
+!backend/.dev.vars.example

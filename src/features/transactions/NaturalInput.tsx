@@ -1,3 +1,4 @@
+import { GeminiVoice } from './GeminiVoice'
 import { Capacitor } from '@capacitor/core'
 import { Keyboard, Mic } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -97,7 +98,7 @@ export function NaturalInput({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         {title && <h2 className="mr-auto text-lg font-bold tracking-tight">{title}</h2>}
         <Button
           type="button"
@@ -122,6 +123,15 @@ export function NaturalInput({
             <Mic />
             {t('quick.speak')}
           </Button>
+        )}
+        {android && !recording && Capacitor.isPluginAvailable('GeminiVoice') && (
+          <GeminiVoice data={data} accept={({ text, draft }) => {
+            setOpen(true)
+            setFailure('')
+            setText(text)
+            apply(draft)
+            setStatus(t(draft.ambiguous ? 'quick.ambiguous' : draft.missing ? 'transactions.chooseWallet' : 'quick.review'))
+          }} />
         )}
       </div>
       {(!title || open) && (

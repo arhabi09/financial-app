@@ -12,7 +12,7 @@ final class ReceiptAi {
         return false;
     }
 
-    static Runnable analyze(byte[] jpeg, Set<String> fields, ReceiptAiCallback callback) {
+    static Runnable analyze(byte[] jpeg, Set<String> fields, String idToken, ReceiptAiCallback callback) {
         throw new IllegalStateException("Receipt AI is unavailable in this build.");
     }
 }

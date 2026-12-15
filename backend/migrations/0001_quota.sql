@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS usage (
+  day TEXT NOT NULL,
+  uid TEXT NOT NULL,
+  n INTEGER NOT NULL CHECK(n > 0),
+  PRIMARY KEY(day, uid)
+);
