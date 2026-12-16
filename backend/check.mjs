@@ -70,7 +70,7 @@ async function fixture(t, overrides = {}, upstreamStatus = 200) {
   const db = await api.getD1Database('DB')
   await db.prepare(readFileSync('migrations/0001_quota.sql', 'utf8')).run()
   async function post(token, path = 'voice', body = wav, fields = 'amountIdr') {
-    const headers = { 'Content-Type': path === 'voice' ? 'audio/wav' : 'image/jpeg', 'X-Fields': fields }
+    const headers = { 'Content-Type': path === 'text' ? 'text/plain' : path === 'voice' ? 'audio/wav' : 'image/jpeg', 'X-Fields': fields }
     if (token)
       headers.Authorization =
         'Bearer ' + (['one', 'two', 'stranger'].includes(token) ? await sign(token) : token)
@@ -176,4 +176,13 @@ test('disabled switch blocks both routes with populated secrets and spends no qu
   const db = await api.getD1Database('DB')
   assert.equal(await db.prepare('SELECT count(*) AS n FROM usage').first('n'), 0)
   assert.equal(calls.length, 0)
+})
+
+test('typed transaction shares quota and never becomes an arbitrary prompt', async t => {
+  const { post, calls } = await fixture(t)
+  assert.equal((await post('one', 'text', ' '.repeat(5))).status, 400)
+  assert.equal((await post('one', 'text', 'x'.repeat(501))).status, 400)
+  assert.equal((await post('one', 'text', 'kopi 20rb')).status, 200)
+  assert.equal((await post('one')).status, 429)
+  assert.deepEqual(JSON.parse(calls[0].body).contents[0].parts[1], {text:'kopi 20rb'})
 })

@@ -1,3 +1,5 @@
+import { geminiToken } from './geminiAuth'
+import { geminiVoice, readVoiceDraft } from './voiceNative'
 import { GeminiVoice } from './GeminiVoice'
 import { Capacitor } from '@capacitor/core'
 import { Keyboard, Mic } from 'lucide-react'
@@ -19,10 +21,12 @@ const messages: Record<string, string> = {
 
 export function NaturalInput({
   data,
+  beginInput,
   apply,
   onTextChange,
   title,
 }: {
+  beginInput(): () => boolean
   data: TransactionData
   apply(draft: ReturnType<typeof parseNatural>): void
   onTextChange?(value: string): void
@@ -30,6 +34,19 @@ export function NaturalInput({
 }) {
   const { t } = useTranslation()
   const android = Capacitor.getPlatform() === 'android'
+  const ai = android && Capacitor.isPluginAvailable('GeminiVoice')
+  const timer = useRef<number | undefined>(undefined)
+  const processed = useRef<string | null>(null)
+  const pending = useRef<(() => boolean) | null>(null)
+  function resetTextRequest() {
+    window.clearTimeout(timer.current)
+    pending.current = null
+    setStatus('')
+  }
+  useEffect(() => () => {
+    window.clearTimeout(timer.current)
+    pending.current = null
+  }, [])
   const [text, updateText] = useState('')
   function setText(value: string) {
     updateText(value)
@@ -58,6 +75,8 @@ export function NaturalInput({
 
   async function listen(system = false) {
     if (active.current) return
+    resetTextRequest()
+    const current = beginInput()
     active.current = system ? 'system' : 'local'
     input.current?.blur()
     setOpen(true)
@@ -65,8 +84,10 @@ export function NaturalInput({
     setStage(system ? 'system' : 'starting')
     try {
       const result = await (system ? quickNative.systemVoice() : quickNative.listen())
-      if (active.current && result.text?.trim()) {
-        setText(result.text.trim().slice(0, 500))
+      if (active.current && current() && result.text?.trim()) {
+        const spoken = result.text.trim().slice(0, 500)
+        setText(spoken)
+        applyLocal(spoken)
         setFailure('')
       }
     } catch (e) {
@@ -77,19 +98,55 @@ export function NaturalInput({
       setStage('idle')
     }
   }
-  function applyText() {
-    if (recording || !text.trim()) return
+  function fill(draft: ReturnType<typeof parseNatural>, fallback = false) {
+    apply(draft)
+    const message = t(draft.ambiguous ? 'quick.ambiguous' : draft.missing ? 'transactions.chooseWallet' : 'quick.review')
+    setStatus(fallback ? t('quick.localFallback') + ' ' + message : message)
+  }
+
+  function applyLocal(value: string, fallback = false) {
     try {
-      const draft = parseNatural(text, data)
-      apply(draft)
-      input.current?.blur()
-      setStatus(
-        t(draft.ambiguous ? 'quick.ambiguous' : draft.missing ? 'transactions.chooseWallet' : 'quick.review'),
-      )
+      fill(parseNatural(value, data), fallback)
     } catch (e) {
       setStatus(t(e instanceof Error && e.message === 'date' ? 'quick.date' : 'quick.amount'))
     }
   }
+
+  function schedule(value: string, immediate = false) {
+    if (immediate && processed.current === value) return
+    processed.current = null
+    resetTextRequest()
+    const current = beginInput()
+    if (!value.trim()) return
+    pending.current = current
+    async function run() {
+      if (!current() || pending.current !== current) return
+      processed.current = value
+      if (!ai) return applyLocal(value)
+      setStatus(t('voice.sending'))
+      try {
+        const idToken = await geminiToken()
+        if (pending.current !== current || !current()) return
+        const { json } = await geminiVoice.parseText({ text: value.trim(), idToken })
+        if (pending.current !== current || !current()) return
+        const { draft } = readVoiceDraft(json, data)
+        fill(draft)
+      } catch {
+        if (pending.current === current && current()) {
+          processed.current = null
+          applyLocal(value, true)
+        }
+      } finally {
+        if (pending.current === current) {
+          pending.current = null
+          if (!current()) setStatus('')
+        }
+      }
+    }
+    if (immediate) void run()
+    else timer.current = window.setTimeout(run, ai ? 2000 : 350)
+  }
+
   function stop(cancel: boolean) {
     if (cancel) active.current = null
     setStage('finishing')
@@ -113,7 +170,7 @@ export function NaturalInput({
           <Keyboard />
           {title ? t('quick.shortType') : t('quick.type')}
         </Button>
-        {android && !recording && (
+        {android && !ai && !recording && (
           <Button
             type="button"
             variant="ghost"
@@ -124,16 +181,21 @@ export function NaturalInput({
             {t('quick.speak')}
           </Button>
         )}
-        {android && !recording && Capacitor.isPluginAvailable('GeminiVoice') && (
-          <GeminiVoice data={data} accept={({ text, draft }) => {
+        {ai && (
+          <GeminiVoice data={data} onStart={() => {
+            resetTextRequest()
+            beginInput()
+            input.current?.blur()
+          }} accept={({ text, draft }) => {
             setOpen(true)
             setFailure('')
+            processed.current = text
             setText(text)
-            apply(draft)
-            setStatus(t(draft.ambiguous ? 'quick.ambiguous' : draft.missing ? 'transactions.chooseWallet' : 'quick.review'))
+            fill(draft)
           }} />
         )}
       </div>
+      {ai && <p className="text-xs text-muted-foreground">{t('quick.autoAi')}</p>}
       {(!title || open) && (
         <div className="space-y-2">
           {recording ? (
@@ -159,7 +221,8 @@ export function NaturalInput({
                 className="flex items-center gap-2"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  applyText()
+                  input.current?.blur()
+                  schedule(text, true)
                 }}
               >
                 <Input
@@ -173,15 +236,10 @@ export function NaturalInput({
                   maxLength={500}
                   onChange={(e) => {
                     setText(e.target.value)
-                    setStatus('')
+                    schedule(e.target.value)
                     setFailure('')
                   }}
                 />
-                {text.trim() && (
-                  <Button type="submit" className="h-12 rounded-xl">
-                    {t('quick.apply')}
-                  </Button>
-                )}
               </form>
               {failure && (
                 <div className="space-y-2 rounded-xl bg-muted p-3 text-sm">

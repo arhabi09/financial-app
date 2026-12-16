@@ -9,7 +9,30 @@ final class VoiceClip {
     static final int RATE = 16000;
     static final int MAX_SAMPLES = RATE * 20;
     private final ByteBuffer buffer = ByteBuffer.allocate(44 + 2 * MAX_SAMPLES).order(ByteOrder.LITTLE_ENDIAN);
-    private int audible;
+    // Evaluate 20 ms frames rather than relying on WebView timers or a single peak.
+    private static final int FRAME = RATE / 50;
+    private int frameSamples, speechFrames, quietSamples;
+    private long energy;
+    private double noiseFloor = 45;
+
+    private void measure(int sample) {
+        energy += (long) sample * sample;
+        if (++frameSamples < FRAME) return;
+        double rms = Math.sqrt((double) energy / FRAME);
+        if (rms > Math.max(120, noiseFloor * 3)) {
+            speechFrames++;
+            quietSamples = 0;
+        } else {
+            noiseFloor = 0.9 * noiseFloor + 0.1 * Math.min(rms, 160);
+            quietSamples += FRAME;
+        }
+        frameSamples = 0;
+        energy = 0;
+    }
+
+    boolean finished() {
+        return speechFrames >= 4 ? quietSamples >= RATE * 2 : samples() >= RATE * 5;
+    }
 
     VoiceClip() { buffer.position(44); }
     int samples() { return (buffer.position() - 44) / 2; }
@@ -18,7 +41,7 @@ final class VoiceClip {
         int peak = 0;
         for (int i = 0; i < length && buffer.hasRemaining(); i++) {
             int value = Math.abs((int)chunk[i]);
-            if (value > 100) audible++;
+            measure(value);
             peak = Math.max(peak, value);
             buffer.putShort(chunk[i]);
         }
@@ -26,7 +49,7 @@ final class VoiceClip {
     }
 
     byte[] wav() {
-        if (samples() < RATE / 3 || audible < 160) return null;
+        if (samples() < RATE / 3 || speechFrames < 4) return null;
         int size = samples() * 2;
         ByteBuffer header = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN);
         header.rewind();

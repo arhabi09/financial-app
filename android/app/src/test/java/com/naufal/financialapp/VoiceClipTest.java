@@ -18,6 +18,32 @@ public class VoiceClipTest {
         assertNull(silent.wav());
     }
 
+    @Test public void twoSecondsOfSilenceAfterLastSpeechEndsRecording() {
+        VoiceClip clip = new VoiceClip();
+        short[] word = new short[3200];
+        Arrays.fill(word, (short) 1000);
+        short[] quiet = new short[32000];
+        Arrays.fill(quiet, (short) 40);
+        clip.append(quiet, quiet.length);
+        assertFalse(clip.finished());
+        clip.append(word, word.length);
+        clip.append(quiet, 31680);
+        assertFalse(clip.finished());
+        clip.append(word, word.length);
+        clip.append(quiet, 31680);
+        assertFalse(clip.finished());
+        clip.append(quiet, 320);
+        assertTrue(clip.finished());
+        assertNotNull(clip.wav());
+    }
+
+    @Test public void emptyRoomDoesNotUpload() {
+        VoiceClip clip = new VoiceClip();
+        clip.append(new short[80000], 80000);
+        assertTrue(clip.finished());
+        assertNull(clip.wav());
+    }
+
     @Test public void emitsBoundedMonoWav() {
         VoiceClip clip = new VoiceClip();
         short[] samples = new short[16000];

@@ -5,7 +5,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -18,8 +17,7 @@ final class ReceiptReviewSession {
     // The decoder also caps the source bitmap at 5 megapixels.
     private static final int MAX_LINES = 2048;
     private static final int MAX_TEXT_LENGTH = 64 * 1024;
-    private static final int MAX_DATA_URL_LENGTH = 1536 * 1024;
-    private static final String JPEG_DATA_URL_PREFIX = "data:image/jpeg;base64,";
+    private static final int MAX_JPEG_BYTES = 4 * 1024 * 1024;
 
     final String id = UUID.randomUUID().toString();
     final ReceiptPreviewConsent consent = new ReceiptPreviewConsent();
@@ -54,7 +52,7 @@ final class ReceiptReviewSession {
         barcodeMasks = masks;
     }
 
-    ReceiptPreviewConsent.Encoded render(List<String> privateWords) throws IOException {
+    byte[] render(List<String> privateWords) throws IOException {
         List<ReceiptMaskPolicy.Box> masks = ReceiptMaskPolicy.masks(lines, width, height, privateWords, barcodeMasks);
         Bitmap image = copyOriginal();
         try {
@@ -70,12 +68,8 @@ final class ReceiptReviewSession {
             if (!image.compress(Bitmap.CompressFormat.JPEG, 90, jpeg)) {
                 throw new IOException("Could not encode the redacted receipt.");
             }
-            long base64Length = ((jpeg.size() + 2L) / 3) * 4;
-            if (JPEG_DATA_URL_PREFIX.length() + base64Length > MAX_DATA_URL_LENGTH) {
-                throw new ImageTooLargeException();
-            }
-            return new ReceiptPreviewConsent.Encoded(jpeg.toByteArray(),
-                bytes -> JPEG_DATA_URL_PREFIX + Base64.encodeToString(bytes, Base64.NO_WRAP));
+            if (jpeg.size() > MAX_JPEG_BYTES) throw new ImageTooLargeException();
+            return jpeg.toByteArray();
         } finally {
             image.recycle();
         }

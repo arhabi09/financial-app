@@ -4,6 +4,7 @@ import type { TransactionData } from './useTransactionData'
 
 interface Session { id: string }
 export const geminiVoice = registerPlugin<{
+  parseText(options: { text: string; idToken: string }): Promise<{ json: string }>
   record(session: Session): Promise<void>
   finishRecording(session: Session): Promise<void>
   send(session: Session & { idToken: string }): Promise<{ json: string }>

@@ -19,27 +19,25 @@ const errors: Record<string, string> = {
   EXPIRED: 'voice.expired',
 }
 
-export function GeminiVoice({ data, accept }: {
+export function GeminiVoice({ data, accept, onStart }: {
+  onStart(): void
   data: TransactionData
   accept(result: ReturnType<typeof readVoiceDraft>): void
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const [stage, setStage] = useState<'idle' | 'starting' | 'listening' | 'finishing' | 'review' | 'sending'>('idle')
+  const [stage, setStage] = useState<'idle' | 'starting' | 'listening' | 'finishing' | 'sending'>('idle')
   const [meter, setMeter] = useState({ level: 0, elapsed: 0 })
   const [error, setError] = useState('')
   const active = useRef<string | null>(null)
-  const sending = useRef(false)
 
   function clear() {
     const id = active.current
     active.current = null
-    sending.current = false
     if (id) void geminiVoice.cancel({ id }).catch(() => {})
   }
 
   useEffect(() => {
-    if (!open) return
     const listener = geminiVoice.addListener('level', value => {
       if (value.id !== active.current) return
       setMeter(value)
@@ -49,23 +47,7 @@ export function GeminiVoice({ data, accept }: {
       clear()
       void listener.then(handle => handle.remove()).catch(() => {})
     }
-  }, [open])
-
-  useEffect(() => {
-    if (stage !== 'review') return
-    const expire = () => {
-      clear()
-      setError('voice.expired')
-      setStage('idle')
-    }
-    const timer = window.setTimeout(expire, 60000)
-    function hide() { if (document.hidden) expire() }
-    document.addEventListener('visibilitychange', hide)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', hide)
-    }
-  }, [stage])
+  }, [])
 
   function fail(id: string, reason: unknown) {
     if (active.current !== id) return
@@ -76,7 +58,9 @@ export function GeminiVoice({ data, accept }: {
   }
 
   async function record() {
-    clear()
+    if (active.current) return
+    onStart()
+    setOpen(true)
     const id = crypto.randomUUID()
     active.current = id
     setError('')
@@ -84,7 +68,7 @@ export function GeminiVoice({ data, accept }: {
     setStage('starting')
     try {
       await geminiVoice.record({ id })
-      if (active.current === id) setStage('review')
+      if (active.current === id) await send(id)
     } catch (reason) { fail(id, reason) }
   }
 
@@ -95,10 +79,7 @@ export function GeminiVoice({ data, accept }: {
     void geminiVoice.finishRecording({ id }).catch(reason => fail(id, reason))
   }
 
-  async function send() {
-    const id = active.current
-    if (!id || sending.current || stage !== 'review') return
-    sending.current = true
+  async function send(id: string) {
     setStage('sending')
     try {
       const idToken = await geminiToken()
@@ -123,9 +104,9 @@ export function GeminiVoice({ data, accept }: {
     setStage('idle')
     setOpen(next)
   }}>
-    <Dialog.Trigger asChild>
-      <Button type="button" className="h-11 rounded-full px-3"><Mic />Gemini</Button>
-    </Dialog.Trigger>
+    <Button type="button" className="ml-auto h-11 rounded-full px-4" onClick={() => void record()}>
+      <Mic />{t('quick.speak')}
+    </Button>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-black/45" />
       <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[90dvh] max-w-md space-y-4 overflow-y-auto rounded-t-3xl bg-background p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-foreground shadow-xl md:top-1/2 md:bottom-auto md:-translate-y-1/2 md:rounded-3xl">
@@ -145,12 +126,8 @@ export function GeminiVoice({ data, accept }: {
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{t(error)}</p>}
         {error === 'quick.denied' && <Button type="button" variant="outline" onClick={() => void quickNative.microphoneSettings().catch(() => setError('quick.settingsPath'))}>{t('quick.settings')}</Button>}
-        {stage === 'idle' && <Button type="button" className="h-12 w-full" onClick={() => void record()}><Mic />{t('voice.record')}</Button>}
-        {stage === 'listening' && <Button type="button" className="h-12 w-full" onClick={finish}><Square />{t('quick.finish')}</Button>}
-        {stage === 'review' && <>
-          <Button type="button" className="h-12 w-full" onClick={() => void send()}>{t('voice.send')}</Button>
-          <Button type="button" variant="outline" className="h-11 w-full" onClick={() => void record()}>{t('voice.retry')}</Button>
-        </>}
+        {stage === 'idle' && <Button type="button" className="h-12 w-full" onClick={() => void record()}><Mic />{t('voice.retry')}</Button>}
+        {stage === 'listening' && <Button type="button" className="h-12 w-full" onClick={finish}><Square />{t('voice.stop')}</Button>}
         <Dialog.Close className="min-h-11 w-full text-sm font-medium" type="button">{t('common.cancel')}</Dialog.Close>
       </Dialog.Content>
     </Dialog.Portal>
