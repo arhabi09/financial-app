@@ -74,7 +74,7 @@ public final class GeminiVoicePlugin extends Plugin {
             recorder.startRecording();
             if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IllegalStateException();
             short[] chunk = new short[1600];
-            while (!current.stop && clip.samples() < VoiceClip.MAX_SAMPLES) {
+            while (!current.stop && !clip.finished() && clip.samples() < VoiceClip.MAX_SAMPLES) {
                 int count = recorder.read(chunk, 0, chunk.length);
                 if (count <= 0) throw new IllegalStateException();
                 double level = clip.append(chunk, count);
@@ -118,7 +118,19 @@ public final class GeminiVoicePlugin extends Plugin {
         });
     }
 
-    // Sending is distinct from stopping. Never accept audio or file paths from the WebView.
+    @PluginMethod public void parseText(PluginCall call) {
+        String text = call.getString("text");
+        if (text == null || text.trim().isEmpty() || text.length() > 500) {
+            call.reject("Invalid text", "AI_FAILED");
+            return;
+        }
+        main.post(() -> ReceiptAi.parseText(text, call.getString("idToken"), (json, error) -> {
+            if (error != null) call.reject("Recognition failed", error);
+            else call.resolve(new JSObject().put("json", json));
+        }));
+    }
+
+    // Never accept audio or file paths from the WebView.
     @PluginMethod public void send(PluginCall call) {
         main.post(() -> {
             if (!matches(call) || session.wav == null) {

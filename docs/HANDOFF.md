@@ -1,18 +1,22 @@
 # Handoff Kantong
 
-Diperbarui 15 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan rilis. [README](../README.md) berisi cara menjalankan proyek secara lokal. [PRD](superpowers/specs/2026-11-13-famfina-clone-design.md) mencatat rancangan awal dan riwayat pengembangan.
+Diperbarui 16 Desember 2026. Baca dokumen ini untuk melanjutkan pengembangan dan rilis. [README](../README.md) berisi cara menjalankan proyek secara lokal. [PRD](superpowers/specs/2026-11-13-famfina-clone-design.md) mencatat rancangan awal dan riwayat pengembangan.
 
 ## Titik lanjut
 
 | Bagian | Status saat dicek |
 | --- | --- |
-| Basis rilis | APK uji 1.18 dibuat dari branch `fix/transaction-only-fab` setelah [PR #29](https://github.com/arhabi09/financial-app/pull/29) digabung. |
-| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) · bundle 1.18 `index-C2GJNQNK.js`. Hanya Hosting yang berubah. Aturan dan indeks Firestore tetap. |
-| APK uji | **1.18**, `versionCode 19`, paket `com.naufal.financialapp`. Lokasi APK di checkout utama adalah `android/app/build/outputs/apk/release/financial-app.apk`. Cadangan 1.17 ada di `financial-app-1.17.apk`. Kode versi berikutnya 20. |
+| Basis rilis | APK uji 1.19 dibuat dari branch `feat/direct-ai-entry` setelah [PR #30](https://github.com/arhabi09/financial-app/pull/30) digabung. |
+| Web produksi | [Kantong di Firebase Hosting](https://financial-app-61bf2.web.app) · versi 1.19. Worker menyediakan endpoint teks, suara dan struk. Aturan dan indeks Firestore tetap. |
+| APK uji | **1.19**, `versionCode 20`, paket `com.naufal.financialapp`. Lokasi APK di checkout utama adalah `android/app/build/outputs/apk/release/financial-app.apk`. Cadangan 1.18 ada di `financial-app-1.18.apk`. Kode versi berikutnya 21. |
 | Logo K Pocket | Aset sumber di `docs/brand/`. Web memakai `public/favicon.svg` melalui `KantongBrand.tsx`. Android memakai `drawable/kantong_mark.xml`, lapisan `kantong_foreground.xml` untuk ikon adaptif dan layar pembuka, serta ikon lama untuk API 24–25 di `mipmap-anydpi/` dengan desain K yang sama. |
-| Verifikasi 1.18 | Lulus 307 tes aplikasi, 41 tes emulator Firestore, 9 tes Worker dan 26 tes Android masing-masing pada `debug`, `release`, serta `aiTest`. Lint melaporkan empat peringatan Fast Refresh yang sudah ada. |
+| Verifikasi 1.19 | Lulus 309 tes aplikasi, 41 tes emulator Firestore, 10 tes Worker dan 28 tes Android masing-masing pada `debug`, `release`, serta `aiTest`. Lint melaporkan empat peringatan Fast Refresh yang sudah ada. |
 | Scan ulang dengan Gemini | Varian uji memakai Firebase AI Logic. Rilis keluarga mendukung [backend pribadi](../backend/README.md) jika origin HTTPS disetel saat build. |
 | Checkout | Untuk rilis, mulai dari worktree bersih yang berbasis `origin/main`. |
+
+APK 1.19 memiliki SHA-256 `9ea90b55f19c8b218644419c44c0c8a7b9fd89be770b1996db04bdae5d2f0b51`. Sertifikat cocok dengan APK 1.18. Instalasi pembaruan dan peluncuran 1.19 berhasil di emulator. HTML di lima rute, JS utama `index-DOWecljR.js`, CSS, modul OCBC dan worker PDF.js di Hosting identik dengan isi APK. Worker menolak permintaan tanpa token dengan HTTP 401 pada ketiga endpoint.
+
+## Riwayat verifikasi
 
 PR #12 diuji dengan foto asli struk Toko Kopi Tuku. Hasilnya **Rp50.000**, **6 Maret 2024**, **Toko Kopi Tuku**, dan kategori **Makanan & Minuman**. OCR browser juga diuji dengan gambar sintetis bukti bayar QRIS, transfer bank, QRIS pending, minimarket, SPBU, dan token listrik. Tiga kasus pembayaran dan transfer diuji lagi lewat galeri emulator Android. Build web, build debug Android, unit test Android, dan 125 tes aplikasi lulus. Verifikasi berikutnya setelah rilis adalah mencoba galeri dan kamera dengan APK bertanda tangan di HP fisik.
 
@@ -38,7 +42,7 @@ SHA-256 file APK 1.12 adalah `23e8da8d9940ffa273ac03c580329f60ab90d3bfdc233e2aee
 | --- | --- |
 | Fondasi | React 19, TypeScript, Vite, Tailwind, Capacitor Android, Firebase Auth dan Firestore. UI Bahasa Indonesia dan Inggris, dengan format Rupiah. |
 | Transaksi pribadi | Pemasukan, pengeluaran, dan transfer antardompet, termasuk biaya admin. Ada dompet, kategori, pencarian, filter, validasi saldo, serta antrean sinkronisasi untuk pencatatan pribadi. |
-| Quick Add dan suara | [Panduan 1.18](../README.md#pencatatan-transaksi-di-kantong-118). Lihat `QuickAndroid.tsx`, `NaturalInput.tsx`, dan `natural.ts` di `src/features/transactions/`. Widget dan pengenalan suara memakai `QuickWidget.java` serta `QuickEntryPlugin.java`. Widget ringkas menampilkan Keluar, Masuk dan Scan. Total hanya tampil di widget lebar jika pengguna mengizinkannya. Quick Add menyediakan Ketik dan Bicara. Tunggu “Bicara sekarang” sebelum berbicara. Jika pengenalan lokal gagal, Dikte Android hanya dibuka atas pilihan pengguna karena layanan sistem bisa mengirim audio melalui internet. |
+| Quick Add dan suara | [Panduan 1.19](../README.md#pencatatan-transaksi-di-kantong-119). Lihat `QuickAndroid.tsx`, `NaturalInput.tsx`, dan `natural.ts` di `src/features/transactions/`. Widget dan pengenalan suara memakai `QuickWidget.java` serta `QuickEntryPlugin.java`. Widget ringkas menampilkan Keluar, Masuk dan Scan. Total hanya tampil di widget lebar jika pengguna mengizinkannya. Quick Add menyediakan Ketik dan Bicara. Tunggu “Bicara sekarang” sebelum berbicara. Jika pengenalan lokal gagal, Dikte Android hanya dibuka atas pilihan pengguna karena layanan sistem bisa mengirim audio melalui internet. |
 | [PDF OCBC](../README.md#impor-e-statement-ocbc-indonesia) | `src/features/import/ocbcPdf.ts` memuat PDF.js dan worker lokal saat PDF dipilih. `ocbcStatement.ts` membaca tabel IDR dan memeriksa saldo per transaksi sebelum meneruskan hasil ke pratinjau impor. Batas PDF 10 MB dan 100 halaman. PDF gambar, pecahan Rupiah dan bank lain belum didukung. |
 | Mutasi bank | `src/features/import/BankImport.tsx` dan `bank.ts` menangani CSV/XLSX, pencocokan, biaya tertaut dan pratinjau saldo. ID berisi hash posisi berkas dan referensi unik per dompet. Penulisan atomik memeriksa revisi dan saldo awal. Uji ulang dengan data sintetis sebelum memakai sampel anonim dari bank. |
 | Anggaran dan Ringkasan | Anggaran mingguan, bulanan, atau tanggal khusus. Ringkasan bulanan dan tahunan dengan detail Saldo Akhir, Pemasukan, dan Pengeluaran. |
@@ -71,7 +75,7 @@ npm ci
 
 ## Deploy web
 
-Untuk 1.18, Hosting dan APK memakai build produksi dari branch yang sama. Cocokkan bundle live dengan hasil build branch tersebut.
+Untuk 1.19, Hosting dan APK memakai build produksi dari branch yang sama. Cocokkan bundle live dengan hasil build branch tersebut.
 
 ```bash
 npm test
@@ -87,7 +91,7 @@ npm run test:emulator
 npx --no-install firebase deploy --only firestore:rules,firestore:indexes --project financial-app-61bf2 --non-interactive
 ```
 
-Untuk pembaruan web 1.18, cukup deploy Hosting. Setelah deploy, bandingkan nama file JS di `dist/index.html` dengan HTML dari URL live. Buka **Tambah transaksi → Pilih dari galeri** dan cek hasil OCR dengan data uji.
+Untuk 1.19, deploy Worker dari direktori backend sebelum menjalankan deploy Hosting. Setelah deploy, bandingkan nama file JS di `dist/index.html` dengan HTML dari URL live. Buka **Tambah transaksi → Pilih dari galeri** dan cek hasil OCR dengan data uji.
 
 ```bash
 curl --fail --silent --show-error https://financial-app-61bf2.web.app/transactions/new
@@ -122,23 +126,17 @@ Periksa layar masuk atau sesi yang sudah ada, lalu uji **Tambah transaksi → Fo
 
 Rilis Android dapat memakai [Cloudflare Workers + D1 dengan Firebase Auth](../backend/README.md) untuk dikte dan pembacaan struk. Gunakan `KANTONG_AI_ORIGIN` saat menjalankan `npm run android:release` setelah server siap. Tanpa origin, rilis tetap menggunakan pilihan lokal. Worker memeriksa UID dan kuota D1. [Ketentuan Google](https://ai.google.dev/gemini-api/terms) membatasi penggunaan API untuk tujuan profesional atau bisnis. Jangan aktifkan Gemini untuk penggunaan konsumen keluarga. Gunakan data fiktif dalam pengujian. API key hanya ada di server. Jalur ini terpisah dari varian QA di bawah.
 
-## Scan ulang struk dengan Gemini
+### Pengisian otomatis di 1.19
 
-Android memakai ML Kit untuk membaca struk secara lokal. Saat struk belanja dikenali tetapi nominal hilang atau meragukan, nama toko kosong, atau baris barang terdeteksi tanpa nama barang, aplikasi membuka pratinjau tersamarkan. Bukti transfer, bukti bayar QRIS, dan dokumen yang jenisnya meragukan diproses lokal. Web tetap memakai OCR lokal.
+- Di APK dengan Gemini, **Bicara** langsung merekam. Setelah suara terdeteksi, jeda dua detik atau **Stop** akan mengirim rekaman. **Batal** sebelum pengiriman membuang audio. Jika tidak ada suara selama lima detik pertama, sesi berakhir tanpa pengiriman. Durasi maksimum 20 detik.
+- Teks transaksi dikirim setelah jeda dua detik atau saat menekan Enter. Pastikan Worker mendukung `POST /text`. Saat layanan gagal, parser lokal mencoba membaca teks.
+- Untuk struk belanja, ML Kit membaca gambar dan aplikasi menyamarkan informasi yang terdeteksi. JPEG tersamarkan langsung dikirim tanpa pratinjau, termasuk saat total sudah terbaca. Bukti transfer, bukti QRIS, dokumen yang tidak dikenali dan gambar yang gagal disamarkan tetap lokal. Penyamaran otomatis tidak menjamin semua informasi pribadi tertutup. Hanya gunakan data uji fiktif.
+- Periksa nominal, dompet dan kategori langsung di formulir. Pengguna memilih jenis transaksi jika bukti transfer ambigu dan dapat memilih kandidat nominal jika total tidak terbaca. Menyimpan tetap memerlukan tindakan pengguna.
+- Web dan build tanpa Gemini mengisi draf dengan hasil pemrosesan lokal. Untuk pengujian di HP, cek jeda bicara, Stop, Batal, kuota habis, pergantian foto, dan perubahan manual selama pemrosesan.
 
-- **Lainnya → Kata yang ingin disamarkan** menerima satu kata atau frasa per baris. Daftar disimpan per akun di penyimpanan privat Android yang dikecualikan dari backup. Deteksi otomatis menutup pola yang dikenali seperti nomor HP, rekening, kode referensi, serta QR/barcode. Aplikasi menanam penutup langsung ke piksel dan membuat salinan JPEG tanpa metadata gambar asli.
-- Perbesar foto bila perlu sebelum memilih **Kirim ke AI**. Jika masih ada informasi pribadi yang terlihat, pilih **Lanjut secara lokal**. Untuk menambahkan kata pribadi baru, simpan kata itu di pengaturan dan scan ulang. Google dapat memakai gambar level gratis untuk pengembangan produk, termasuk melalui peninjauan manusia. [Ketentuan Gemini](https://ai.google.dev/gemini-api/terms)
-- Worker pada APK 1.18 atau Firebase AI Logic (varian uji) mengirim JPEG yang ditampilkan di pratinjau ke `gemini-3.5-flash-lite` lewat Gemini Developer API. Aplikasi hanya meminta kolom yang belum terbaca. Saran nominal muncul sebagai pilihan, dan nama toko atau barang yang sudah terbaca tetap dipakai. Pengguna tetap mengonfirmasi transaksi sebelum simpan. Tidak diperlukan koleksi, indeks, atau perubahan rules Firestore.
-- `ReceiptCapture.tsx` memilih kapan AI bisa ditawarkan. `ReceiptScannerPlugin.java` dan `ReceiptReviewSession.java` menghasilkan gambar lokal. `ReceiptPreviewConsent.java` mengikat permintaan ke versi gambar yang disetujui. Integrasi SDK ada di `android/app/src/aiTest/`.
+Setelah scan diterapkan, aplikasi menghapus teks, status dan timer masukan lama. Membatalkan pilihan gambar mempertahankan teks. Dalam uji emulator dengan Firebase lokal dan server simulasi, `kopi 25rb` memberi nominal Rp25.000, kemudian scan mengosongkan teks dan memperbarui nominal ke Rp34.500. Suara sintetis dipakai untuk menguji Stop, Batal dan pengiriman setelah hening. Uji mikrofon fisik dengan akun yang diizinkan masih diperlukan.
 
-### Dikte Gemini di APK uji
-
-APK 1.18 menyediakan **Gemini** di Tambah transaksi dan Quick Add melalui Worker. Login dengan akun yang terdaftar di daftar akses. Varian internal `aiTest` memakai Firebase AI Logic dan memerlukan App Check seperti dijelaskan di bawah. Pendaftaran token debug tidak diperlukan untuk jalur Worker.
-
-1. Pilih **Gemini → Mulai rekam**, izinkan mikrofon, dan tunggu **Bicara sekarang**. Ucapkan satu transaksi fiktif, misalnya “Bensin lima puluh ribu pakai OCBC”.
-2. Ketuk **Selesai** atau tunggu batas 20 detik. Rekaman WAV mono disimpan di memori aplikasi. **Rekam ulang** dan **Batal** membuang rekaman sebelumnya. Jika tidak dikirim, rekaman kedaluwarsa setelah satu menit.
-3. **Kirim ke Gemini** mengirim audio melalui Worker pada APK 1.18 atau melalui Firebase AI Logic setelah App Check berhasil pada varian `aiTest`. Jangan menyebutkan PIN, nomor rekening, atau informasi pribadi. Daftar dompet, kategori, dan riwayat tidak disertakan dalam permintaan. Pembatalan setelah pengiriman tidak dapat menarik kembali audio yang sudah dikirim.
-4. Periksa transkrip, nominal Rp50.000, dan dompet. Kantong mencocokkan nominal hasil pembacaan lokal dari transkrip dengan nominal yang diberikan Gemini. Perbedaan nominal atau respons kosong tidak boleh mengganti draf. Transaksi hanya dicatat setelah menekan **Simpan transaksi**.
+Pengaturan **Lainnya → Kata yang ingin disamarkan** menyimpan kata per akun di perangkat. Android menutup area sensitif yang terdeteksi sebelum membuat JPEG. Gambar tetap di lapisan native sampai dikirim. Varian internal `aiTest` memakai Firebase AI Logic. Langkah berikut hanya untuk varian tersebut.
 
 ### Build APK uji dengan Gemini
 
@@ -175,4 +173,4 @@ Buka Kantong setelah instalasi. Untuk instalasi uji baru, ambil token dari log b
 "$sdk_dir/platform-tools/adb" logcat -d -s com.google.firebase.appcheck.debug.internal.DebugAppCheckProvider
 ```
 
-Uji dengan struk fiktif yang punya angka tercetak dengan label yang tidak dikenali parser, misalnya **Nilai Pelunasan Rp50.000**. Periksa penyamaran, tekan **Kirim ke AI**, lalu cek saran Rp50.000. Scan bukti bayar fiktif untuk memastikan tombol kirim tidak tersedia. Jangan bagikan varian uji dengan token debug kepada keluarga. Untuk penggunaan pribadi, gunakan build rilis tanpa origin Gemini.
+Gunakan contoh fiktif. Pastikan struk mengisi draf otomatis dan bukti transfer diproses lokal. Jangan bagikan varian dengan token debug.

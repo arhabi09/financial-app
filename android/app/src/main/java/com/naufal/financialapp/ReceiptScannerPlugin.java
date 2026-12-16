@@ -107,20 +107,17 @@ public class ReceiptScannerPlugin extends Plugin {
     private void renderPreview(PluginCall call, ReceiptReviewSession session, long version) {
         try {
             JSONObject data = call.getData();
-            ReceiptPreviewConsent.Encoded encoded = session.render(readPrivateWords(data));
+            byte[] encoded = session.render(readPrivateWords(data));
             getBridge().executeOnMainThread(() -> {
-                ReceiptPreviewConsent.Preview preview = session.consent.publish(
+                String previewId = session.consent.publish(
                     version, encoded, session.aiEligible && ReceiptAi.isAvailable()
                 );
-                if (preview == null) {
+                if (previewId == null) {
                     rejectExpiredReview(call);
                     return;
                 }
                 JSObject response = new JSObject();
-                response.put("image", preview.image);
-                if (preview.id != null) {
-                    response.put("previewId", preview.id);
-                }
+                response.put("previewId", previewId);
                 call.resolve(response);
             });
         } catch (JSONException | IllegalArgumentException error) {

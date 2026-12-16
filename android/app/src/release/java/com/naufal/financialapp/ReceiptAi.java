@@ -12,7 +12,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.net.ssl.HttpsURLConnection;
 
-/** Only receives an approved recording or the exact redacted JPEG from the preview. */
+/** Accepts bounded transaction text, recorded audio or the redacted JPEG. */
 final class ReceiptAi {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService IO = Executors.newFixedThreadPool(2);
@@ -26,16 +26,20 @@ final class ReceiptAi {
     }
 
     static Runnable analyze(byte[] jpeg, Set<String> fields, String token, ReceiptAiCallback callback) {
-        return request(jpeg, fields, token, callback);
+        return request("/receipt", "image/jpeg", jpeg, fields, token, callback);
     }
 
     static Runnable transcribe(byte[] wav, String token, ReceiptAiCallback callback) {
-        return request(wav, null, token, callback);
+        return request("/voice", "audio/wav", wav, null, token, callback);
     }
 
-    private static Runnable request(byte[] bytes, Set<String> fields, String token, ReceiptAiCallback callback) {
+    static void parseText(String text, String token, ReceiptAiCallback callback) {
+        request("/text", "text/plain", text.getBytes(StandardCharsets.UTF_8), null, token, callback);
+    }
+
+    private static Runnable request(String path, String mime, byte[] bytes, Set<String> fields, String token, ReceiptAiCallback callback) {
         Pending pending = new Pending(callback);
-        IO.execute(() -> pending.post(bytes, fields, token));
+        IO.execute(() -> pending.post(path, mime, bytes, fields, token));
         return pending::cancel;
     }
 
@@ -60,14 +64,13 @@ final class ReceiptAi {
             });
         }
 
-        void post(byte[] bytes, Set<String> fields, String token) {
+        void post(String path, String mime, byte[] bytes, Set<String> fields, String token) {
             if (token == null || token.isEmpty()) {
                 finish(null, "AI_AUTH");
                 return;
             }
-            boolean voice = fields == null;
             try {
-                URL url = new URL(BuildConfig.AI_ORIGIN + (voice ? "/voice" : "/receipt"));
+                URL url = new URL(BuildConfig.AI_ORIGIN + path);
                 HttpsURLConnection http = (HttpsURLConnection) url.openConnection();
                 connection = http;
                 if (cancelled) return;
@@ -79,8 +82,8 @@ final class ReceiptAi {
                 http.setDoOutput(true);
                 http.setFixedLengthStreamingMode(bytes.length);
                 http.setRequestProperty("Authorization", "Bearer " + token);
-                http.setRequestProperty("Content-Type", voice ? "audio/wav" : "image/jpeg");
-                if (!voice) http.setRequestProperty("X-Fields", String.join(",", fields));
+                http.setRequestProperty("Content-Type", mime);
+                if (fields != null) http.setRequestProperty("X-Fields", String.join(",", fields));
                 try (OutputStream out = http.getOutputStream()) {
                     if (cancelled) return;
                     out.write(bytes);

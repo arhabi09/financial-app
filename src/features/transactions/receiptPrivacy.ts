@@ -18,15 +18,9 @@ export function receiptAiFields(text: string, draft: ReceiptDraft): ReceiptAiFie
   const hasItemTable = lines.some(line => itemTable.test(line))
   const hasSubtotal = lines.some(line => /^sub\s?total\b/i.test(line))
   const hasItems = Boolean(draft.items?.length)
-  const identifiesReceipt = (hasRetailHeading && lines.some(line => totals.test(line))) ||
-    (hasSubtotal && (pricedGoods || hasItems || hasItemTable)) ||
-    (hasItemTable && pricedGoods && lines.some(line => totals.test(line)))
-  if (!identifiesReceipt) return []
-  const fields: ReceiptAiField[] = []
-  if (draft.amount === undefined) fields.push('amountIdr')
-  if (!draft.merchant) fields.push('merchant')
-  if (!hasItems && (pricedGoods || hasItemTable)) fields.push('items')
-  return fields
+  const identifiesReceipt = hasRetailHeading || pricedGoods || hasItemTable ||
+    (hasSubtotal && hasItems) || (lines.some(line => totals.test(line)) && (hasItems || !!draft.merchant))
+  return identifiesReceipt ? ['amountIdr', 'merchant', 'items'] : []
 }
 
 const settings = registerPlugin<{

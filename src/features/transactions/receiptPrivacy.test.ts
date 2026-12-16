@@ -18,10 +18,10 @@ test.each([
   expect(receiptAiFields(text, { merchant: 'Tuku' })).toHaveLength(0)
 })
 
-test('skips review when all three fields were read, and when there is no sign of missing goods', () => {
+test('requests AI even if local OCR already found a total', () => {
   const text = 'STRUK BELANJA\nEs Kopi 2 x 25.000\nTOTAL 50.000'
-  expect(receiptAiFields(text, { merchant: 'Tuku', amount: 50000, items: ['Es Kopi'] })).toHaveLength(0)
-  expect(receiptAiFields('STRUK BELANJA\nTOTAL 50.000', { merchant: 'Tuku', amount: 50000 })).toHaveLength(0)
+  expect(receiptAiFields(text, { merchant: 'Tuku', amount: 50000, items: ['Es Kopi'] })).toEqual(['amountIdr', 'merchant', 'items'])
+  expect(receiptAiFields('STRUK BELANJA\nTOTAL 50.000', { merchant: 'Tuku', amount: 50000 })).toEqual(['amountIdr', 'merchant', 'items'])
 })
 
 test('trims and deduplicates private words while preserving account number zeros', () => {

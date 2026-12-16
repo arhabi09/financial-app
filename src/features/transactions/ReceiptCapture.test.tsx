@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryStore } from '@/data/memory/memoryStore'
 import { localToday } from '@/lib/date'
@@ -27,14 +27,10 @@ test('reviews a gallery scan and saves the edited expense only when confirmed', 
   expect(await screen.findByRole('button', { name: 'Foto struk' })).toBeVisible()
   expect(screen.getByTestId('receipt-camera')).toHaveAttribute('capture', 'environment')
   await user.upload(screen.getByTestId('receipt-gallery'), photo)
-  expect(await screen.findByText('Saran kategori')).toBeVisible()
-  expect(screen.getByText('Barang').nextElementSibling).toHaveTextContent('Es Kopi Susu')
   const amount = screen.getByLabelText('Nominal')
-  expect(amount).toHaveValue('')
+  await waitFor(() => expect(amount).toHaveValue('35,200'))
   expect(seen).toHaveBeenLastCalledWith([])
-
-  await user.click(screen.getByRole('button', { name: 'Isi dari struk' }))
-  expect(amount).toHaveValue('35,200')
+  expect(screen.queryByText('Isi dari struk')).toBeNull()
   expect(screen.getByLabelText('Catatan')).toHaveValue('Kopi Kenangan: Es Kopi Susu')
   const category = screen.getByRole('button', { name: /Kategori Makanan & Minuman/ })
   await user.click(category)
@@ -62,14 +58,14 @@ test('keeps manual entry available if OCR cannot extract text', async () => {
   expect(screen.queryByRole('button', { name: 'Isi dari struk' })).not.toBeInTheDocument()
 })
 
-test('accepts a manual nominal from the receipt preview when the total is unreadable', async () => {
+test('accepts the amount in the main form when the total is unreadable', async () => {
   vi.mocked(recognizeReceipt).mockResolvedValueOnce('TOKO KOPI TUKU\nTanggal 06/03/2024')
   const user = userEvent.setup()
   renderApp('/transactions/new')
   await screen.findByRole('button', { name: 'Pilih dari galeri' })
   await user.upload(screen.getByTestId('receipt-gallery'), new File(['receipt'], 'receipt.png', { type: 'image/png' }))
-  await user.type(await screen.findByLabelText('Isi nominal struk'), '50000')
-  await user.click(screen.getByRole('button', { name: 'Isi dari struk' }))
+  await screen.findByText(/Draf diisi dari foto/)
+  await user.type(screen.getByLabelText('Nominal'), '50000')
   expect(screen.getByLabelText('Nominal')).toHaveValue('50,000')
 })
 
@@ -79,10 +75,7 @@ test('asks for the type of a bank transfer before filling the form', async () =>
   renderApp('/transactions/new')
   await screen.findByRole('button', { name: 'Pilih dari galeri' })
   await user.upload(screen.getByTestId('receipt-gallery'), new File(['transfer'], 'transfer.png', { type: 'image/png' }))
-  const apply = await screen.findByRole('button', { name: 'Isi dari struk' })
-  expect(apply).toBeDisabled()
-  await user.selectOptions(screen.getByLabelText('Jenis transaksi dari bukti transfer'), 'transfer')
-  await user.click(apply)
+  await user.selectOptions(await screen.findByLabelText('Jenis transaksi dari bukti transfer'), 'transfer')
   expect(screen.getByLabelText('Nominal')).toHaveValue('75,000')
   expect(screen.getByLabelText(/biaya admin/i)).toHaveValue('2,500')
   expect(screen.getByLabelText('Dompet tujuan')).toHaveValue('')
@@ -120,13 +113,9 @@ test('lets the user tap a likely total and fills the wallet and category used fo
   await user.upload(screen.getByTestId('receipt-gallery'), new File(['receipt'], 'mrdiy.jpg', { type: 'image/jpeg' }))
 
   expect(await screen.findByText('Nominal di struk kurang jelas. Pilih yang sesuai:')).toBeVisible()
-  const apply = screen.getByRole('button', { name: 'Isi dari struk' })
   const best = screen.getByRole('button', { name: /Pakai Rp\s?120\.000/ })
   expect(screen.getByRole('button', { name: /Pakai Rp\s?129\.806/ })).toBeVisible()
-  expect(within(screen.getByRole('region', { name: 'Scan struk' })).getByText('GoPay')).toBeVisible()
   await user.click(best)
-  expect(best).toHaveAttribute('aria-pressed', 'true')
-  await user.click(apply)
 
   expect(screen.getByLabelText('Nominal')).toHaveValue('120,000')
   expect(screen.getByLabelText('Catatan')).toHaveValue('MR.DIY: WIPER BLADE SET')

@@ -125,6 +125,7 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
   const [showDate, setShowDate] = useState(false)
   const [showNote, setShowNote] = useState(false)
   const [type, setType] = useState<TransactionType>(initial?.type ?? (savingsDeposit ? 'transfer' : action === 'income' ? 'income' : 'expense'))
+  const autoAmount = useRef(false)
   const [amount, setAmount] = useState(initial ? formatRupiahInput(initial.amount) : '')
   const [walletId, setWalletId] = useState(() => {
     const recent = initial?.walletId ?? readRecent(uid, type).walletId ?? ''
@@ -160,10 +161,18 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
   const selectedWallet = sourceWallets.some(wallet => wallet.id === walletId) ? walletId : ''
   const selectedTarget = targetWallets.some(wallet => wallet.id === toWalletId) ? toWalletId : ''
   const selectedCategory = eligibleCategories.find(category => category.id === categoryId)
+  // A later input or manual edit invalidates outstanding recognition results.
+  const revision = useRef(0)
+  function beginInput() {
+    const current = ++revision.current
+    return () => revision.current === current
+  }
+  const [receiptRevision, setReceiptRevision] = useState(0)
   const [naturalText, setNaturalText] = useState('')
   const release = useDraftGuard([naturalText, type, amount, walletId, toWalletId, categoryId, date, note, fee, repeat, schedule])
   const tooFewWallets = type === 'transfer' && new Set([...sourceWallets, ...targetWallets].map(w => w.id)).size < 2
   function changeAmount(value: string) {
+    autoAmount.current = false
     setAmount(value)
     setInvalidAmount(false)
     setError('')
@@ -264,10 +273,11 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
     {sourceWallets.length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm">
       {t('transactions.noWallet')}
     </p>}
-    {fresh && <NaturalInput onTextChange={setNaturalText} data={data} title={compact ? t(`transactions.types.${type}`) : undefined} apply={draft=>{
+    {fresh && <NaturalInput key={receiptRevision} beginInput={beginInput} onTextChange={setNaturalText} data={data} title={compact ? t(`transactions.types.${type}`) : undefined} apply={draft=>{
       if (draft.type === 'transfer') setCompact(false)
       if (draft.note) setShowNote(true)
       setType(draft.type)
+      autoAmount.current = true
       setAmount(formatRupiahInput(draft.amount))
       setCategoryId(draft.categoryId ?? '')
       setWalletId(draft.walletId ?? (draft.missing || draft.ambiguous || draft.type==='transfer' ? '' : readRecent(uid,draft.type).walletId ?? ''))
@@ -278,13 +288,19 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
       setInvalidAmount(false)
       setError('')
     }}/>}
-    {!compact && !item && !recovery && !due && <ReceiptCapture autoScan={action==='scan'} key={uid} uid={uid} categories={data.categories} wallets={data.wallets} transactions={data.items}
+    {!compact && !item && !recovery && !due && <ReceiptCapture onAmount={value => changeAmount(formatRupiahInput(value))} beginInput={beginInput} autoScan={action==='scan'} key={uid} uid={uid} categories={data.categories} wallets={data.wallets} transactions={data.items}
       onApply={(draft, receiptType) => {
+      // Reset the transcript, debounce timer and feedback only after a successful scan.
+      setNaturalText('')
+      setReceiptRevision(previous => previous + 1)
       setType(receiptType)
       if (draft.walletId) setWalletId(draft.walletId)
       setFee(receiptType === 'transfer' && draft.fee !== undefined ? formatRupiahInput(draft.fee) : '')
       setCategoryId(draft.categoryId ?? '')
-      if (draft.amount !== undefined) setAmount(formatRupiahInput(draft.amount))
+      if (draft.amount !== undefined || autoAmount.current) {
+        autoAmount.current = draft.amount !== undefined
+        setAmount(draft.amount === undefined ? '' : formatRupiahInput(draft.amount))
+      }
       if (draft.date) setDate(draft.date)
       const scannedNote = receiptNote(draft, count => t('receipt.moreItems', { count }))
       if (scannedNote) setNote(scannedNote)
@@ -295,7 +311,7 @@ function TransactionEditor({ data, item, recovery, due, savingsDeposit }: {
       <Repeat size={17} className="shrink-0 text-primary-ink" aria-hidden="true" />
       {t('recurring.confirming', { name: ruleName(due.rule, data.wallets, data.categories, t) })}
     </p>}
-    <form onSubmit={submit} className={cn('flex min-w-0 flex-col', compact ? 'gap-2' : 'flex-1 gap-4')}>
+    <form onChangeCapture={() => { revision.current++ }} onClickCapture={() => { revision.current++ }} onSubmit={submit} className={cn('flex min-w-0 flex-col', compact ? 'gap-2' : 'flex-1 gap-4')}>
       {!compact && <fieldset>
         <legend className="sr-only">{t('manage.type')}</legend>
         <div className="grid grid-cols-3 gap-1 rounded-[0.875rem] bg-muted p-1">

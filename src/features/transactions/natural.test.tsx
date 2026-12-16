@@ -69,7 +69,7 @@ test('speech transcript and typed text share an editable transfer with a linked 
   const save = vi.spyOn(store.transactions, 'commit')
   await user.click(screen.getByText('Ketik transaksi'))
   await user.type(screen.getByLabelText('Ketik transaksi'), 'transfer BCA ke DANA 200 ribu admin 2.500')
-  await user.click(screen.getByText('Isi formulir'))
+  await user.keyboard('{Enter}')
   expect(screen.getByLabelText('Nominal')).toHaveValue('200,000')
   expect(screen.getByLabelText('Biaya admin')).toHaveValue('2,500')
   expect(save).not.toHaveBeenCalled()

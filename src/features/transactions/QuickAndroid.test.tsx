@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { geminiVoice } from './voiceNative'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp, TEST_USER } from '@/test/renderApp'
 import { localToday } from '@/lib/date'
@@ -16,6 +16,8 @@ vi.mock('./voiceNative', async importOriginal => ({
   geminiVoice: {
     addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }),
     record: vi.fn().mockResolvedValue(undefined),
+    parseText: vi.fn(),
+    finishRecording: vi.fn().mockResolvedValue(undefined),
     send: vi.fn(),
     cancel: vi.fn().mockResolvedValue(undefined),
   },
@@ -71,7 +73,7 @@ test('dictation stays editable and a failed retry preserves the previous transcr
   await user.click(await screen.findByText('Bicara'))
   await user.click(await screen.findByText('Bicara'))
   expect(await screen.findByLabelText('Ketik transaksi')).toHaveValue('makan dua puluh lima ribu')
-  await user.click(screen.getByText('Isi formulir'))
+  expect(screen.queryByText('Isi formulir')).toBeNull()
   expect(screen.getByLabelText('Nominal')).toHaveValue('25,000')
   expect(save).not.toHaveBeenCalled()
 })
@@ -90,7 +92,7 @@ test('a missing language offers system recognition only after an explicit choice
   expect(quickNative.systemVoice).not.toHaveBeenCalled()
   await user.click(screen.getByText('Dikte Android'))
   expect(screen.getByLabelText('Ketik transaksi')).toHaveValue('Kopi 18 ribu')
-  await user.click(screen.getByText('Isi formulir'))
+  expect(screen.queryByText('Isi formulir')).toBeNull()
   expect(screen.getByLabelText('Nominal')).toHaveValue('18,000')
   expect(save).not.toHaveBeenCalled()
 })
@@ -114,34 +116,67 @@ describe('Gemini audio on supported builds', () => {
   })
   afterEach(() => { vi.mocked(Capacitor.isPluginAvailable).mockReturnValue(false) })
 
-  test('requires an explicit send for each recording and only fills the draft', async () => {
-    const user = userEvent.setup()
+  test('sends once when silence ends recording and only fills the draft', async () => {
     const { store } = renderApp('/transactions/new')
     const commit = vi.spyOn(store.transactions, 'commit')
-    await user.click(await screen.findByText('Gemini'))
-    expect(geminiVoice.record).not.toHaveBeenCalled()
-    await user.click(screen.getByText('Mulai rekam'))
-    await user.click(await screen.findByText('Rekam ulang'))
-    expect(geminiVoice.send).not.toHaveBeenCalled()
-    const [[first], [second]] = vi.mocked(geminiVoice.record).mock.calls
-    expect(first.id).not.toBe(second.id)
-    expect(geminiVoice.cancel).toHaveBeenCalledWith(first)
-    vi.mocked(geminiVoice.send).mockResolvedValueOnce({ json: JSON.stringify({ text: 'kopi 25000', amountIdr: 25000 }) })
-    await user.click(await screen.findByText('Kirim ke Gemini'))
-    expect(geminiVoice.send).toHaveBeenCalledWith({ ...second, idToken: 'test-token' })
-    expect(await screen.findByLabelText('Nominal')).toHaveValue('25,000')
-    expect(screen.getByLabelText('Ketik transaksi')).toHaveValue('kopi 25000')
+    vi.mocked(geminiVoice.send).mockResolvedValueOnce({ json: '{"text":"kopi 25000","amountIdr":25000}' })
+    await userEvent.click(await screen.findByText('Bicara'))
+    await waitFor(() => expect(screen.getByLabelText('Nominal')).toHaveValue('25,000'))
+    expect(geminiVoice.send).toHaveBeenCalledExactlyOnceWith({ ...vi.mocked(geminiVoice.record).mock.calls[0][0], idToken: 'test-token' })
+    expect(screen.queryByText('Kirim ke Gemini')).toBeNull()
     expect(commit).not.toHaveBeenCalled()
+  })
+
+  test('stop sends immediately without another tap', async () => {
+    let finish!: () => void
+    vi.mocked(geminiVoice.record).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    vi.mocked(geminiVoice.finishRecording).mockImplementationOnce(async () => finish())
+    vi.mocked(geminiVoice.send).mockResolvedValueOnce({ json: '{"text":"kopi 25000","amountIdr":25000}' })
+    renderApp('/transactions/new')
+    await userEvent.click(await screen.findByText('Bicara'))
+    const {id} = vi.mocked(geminiVoice.record).mock.calls[0][0]
+    act(() => vi.mocked(geminiVoice.addListener).mock.calls.at(-1)![1]({id,level:0.7,elapsed:1}))
+    await userEvent.click(await screen.findByText('Stop'))
+    expect(geminiVoice.send).toHaveBeenCalledOnce()
+  })
+
+  test('waits for a full two-second typing pause, then fills once without a second request on Enter', async () => {
+    vi.mocked(geminiVoice.parseText).mockResolvedValueOnce({ json: '{"text":"kopi 25000","amountIdr":25000}' })
+    renderApp('/transactions/new')
+    const field = await screen.findByLabelText('Ketik transaksi')
+    vi.useFakeTimers()
+    try {
+      fireEvent.change(field, { target: { value: 'kopi' } })
+      await act(() => vi.advanceTimersByTimeAsync(1600))
+      fireEvent.change(field, { target: { value: 'kopi 25rb' } })
+      await act(() => vi.advanceTimersByTimeAsync(1999))
+      expect(geminiVoice.parseText).not.toHaveBeenCalled()
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(screen.getByLabelText('Nominal')).toHaveValue('25,000')
+      fireEvent.submit(field.closest('form')!)
+      expect(geminiVoice.parseText).toHaveBeenCalledExactlyOnceWith({ text: 'kopi 25rb', idToken: 'test-token' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('typed text goes to Gemini on Enter and stale output cannot overwrite manual input', async () => {
+    let finish!: (r:{json:string}) => void
+    vi.mocked(geminiVoice.parseText).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    renderApp('/transactions/new')
+    await userEvent.type(await screen.findByLabelText('Ketik transaksi'),'kopi 25rb{Enter}')
+    expect(geminiVoice.parseText).toHaveBeenCalledExactlyOnceWith({ text:'kopi 25rb',idToken:'test-token' })
+    await userEvent.type(screen.getByLabelText('Nominal'),'7000')
+    await act(async () => finish({json:'{"text":"kopi 25000","amountIdr":25000}'}))
+    expect(screen.getByLabelText('Nominal')).toHaveValue('7,000')
   })
 
   test('rejects inconsistent amounts and keeps a typed draft', async () => {
     const user = userEvent.setup()
     renderApp('/transactions/new')
     await user.type(await screen.findByLabelText('Nominal'), '7000')
-    await user.click(screen.getByText('Gemini'))
-    await user.click(screen.getByText('Mulai rekam'))
     vi.mocked(geminiVoice.send).mockResolvedValueOnce({ json: JSON.stringify({ text: 'kopi 25000', amountIdr: 25 }) })
-    await user.click(await screen.findByText('Kirim ke Gemini'))
+    await user.click(screen.getByText('Bicara'))
     expect(await screen.findByRole('alert')).toHaveTextContent('belum jelas')
     await user.click(screen.getByText('Batal'))
     expect(screen.getByLabelText('Nominal')).toHaveValue('7,000')
@@ -150,9 +185,8 @@ describe('Gemini audio on supported builds', () => {
   test('cancel discards a recording without sending audio', async () => {
     const user = userEvent.setup()
     renderApp('/transactions/new')
-    await user.click(await screen.findByText('Gemini'))
-    await user.click(screen.getByText('Mulai rekam'))
-    await screen.findByText('Kirim ke Gemini')
+    vi.mocked(geminiVoice.record).mockImplementationOnce(() => new Promise(() => {}))
+    await user.click(await screen.findByText('Bicara'))
     await user.click(screen.getByText('Batal'))
     expect(geminiVoice.cancel).toHaveBeenCalledWith(vi.mocked(geminiVoice.record).mock.calls[0][0])
     expect(geminiVoice.send).not.toHaveBeenCalled()

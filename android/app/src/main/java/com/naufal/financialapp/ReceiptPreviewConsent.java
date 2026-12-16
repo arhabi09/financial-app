@@ -1,9 +1,8 @@
 package com.naufal.financialapp;
 
 import java.util.UUID;
-import java.util.function.Function;
 
-/** Owns consent for the current rendered preview. All state changes happen on the main thread. */
+/** Binds a single redacted JPEG to its current scan. All state changes happen on the main thread. */
 final class ReceiptPreviewConsent {
     private long version;
     private boolean closed;
@@ -17,15 +16,15 @@ final class ReceiptPreviewConsent {
         return ++version;
     }
 
-    Preview publish(long renderedVersion, Encoded encoded, boolean eligible) {
+    String publish(long renderedVersion, byte[] encoded, boolean eligible) {
         if (closed || version != renderedVersion) {
             return null;
         }
         if (eligible) {
             previewId = UUID.randomUUID().toString();
-            jpeg = encoded.jpeg;
+            jpeg = encoded;
         }
-        return new Preview(encoded.image, previewId);
+        return previewId;
     }
 
     boolean isAnalyzing(String id) {
@@ -66,26 +65,6 @@ final class ReceiptPreviewConsent {
         cancelRequest = null;
         if (cancel != null) {
             cancel.run();
-        }
-    }
-
-    static final class Encoded {
-        private final byte[] jpeg;
-        private final String image;
-
-        Encoded(byte[] jpeg, Function<byte[], String> encode) {
-            this.jpeg = jpeg;
-            image = encode.apply(jpeg);
-        }
-    }
-
-    static final class Preview {
-        final String image;
-        final String id;
-
-        Preview(String image, String id) {
-            this.image = image;
-            this.id = id;
         }
     }
 }
